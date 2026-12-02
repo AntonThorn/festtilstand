@@ -1,0 +1,102 @@
+start:
+  fields:
+    theme:
+      example: "80'er"
+      selector:
+        text:
+    speakers:
+      selector:
+        entity:
+          domain: media_player
+          integration: music_assistant
+          multiple: true
+    lights:
+      selector:
+        boolean:
+
+stop:
+
+request:
+  fields:
+    media_id:
+      required: true
+      example: "Dancing Queen"
+      selector:
+        text:
+    media_type:
+      selector:
+        select:
+          options:
+            - track
+            - album
+            - artist
+            - playlist
+            - radio
+    position:
+      default: next
+      selector:
+        select:
+          options:
+            - next
+            - add
+            - play
+
+search:
+  fields:
+    query:
+      required: true
+      example: "Dancing Queen"
+      selector:
+        text:
+    media_types:
+      default:
+        - track
+      selector:
+        select:
+          multiple: true
+          options:
+            - track
+            - album
+            - artist
+            - playlist
+            - radio
+    limit:
+      default: 10
+      selector:
+        number:
+          min: 1
+          max: 50
+          mode: box
+
+queue:
+
+set_theme:
+  fields:
+    name:
+      required: true
+      example: "Schlager"
+      selector:
+        text:
+    icon:
+      example: "🎤"
+      selector:
+        text:
+    playlist:
+      example: "Schlager Party"
+      selector:
+        text:
+    colors:
+      example: "[[255, 0, 128], [0, 200, 255]]"
+      selector:
+        object:
+    rotate:
+      selector:
+        boolean:
+
+delete_theme:
+  fields:
+    theme:
+      required: true
+      example: "Schlager"
+      selector:
+        text:

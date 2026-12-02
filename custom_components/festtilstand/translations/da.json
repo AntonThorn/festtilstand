@@ -1,0 +1,204 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Festtilstand",
+        "description": "Vælg hvad festen må bruge. Alt kan ændres bagefter under Konfigurer, og otte temaer er lavet på forhånd.",
+        "data": {
+          "speakers": "Højttalere",
+          "lights": "Temalys",
+          "follow": "Slå også disse til"
+        },
+        "data_description": {
+          "speakers": "Afspillere fra Music Assistant. En gruppe-afspiller kan også vælges.",
+          "lights": "Lamper der må skifte farve og lysstyrke, når temalys er slået til. De sættes tilbage, som de var.",
+          "follow": "Kontakter og hjælpere, der tændes med festtilstand og slukkes igen bagefter, fx en hjælper der sætter andre automationer på pause."
+        }
+      }
+    },
+    "abort": {
+      "single_instance_allowed": "Festtilstand er allerede sat op."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Festtilstand",
+        "menu_options": {
+          "settings": "Højttalere, lys og indstillinger",
+          "add_theme": "Tilføj tema",
+          "edit_theme": "Ret tema",
+          "delete_theme": "Slet temaer"
+        }
+      },
+      "settings": {
+        "title": "Højttalere, lys og indstillinger",
+        "data": {
+          "speakers": "Højttalere",
+          "lights": "Temalys",
+          "follow": "Slå også disse til",
+          "shuffle": "Bland temaets playliste",
+          "sync": "Lad højttalerne spille synkront, når de kan",
+          "stop_music": "Stop musikken, når festtilstand slås fra",
+          "brightness": "Lysstyrke for temalys",
+          "rotate_seconds": "Farverne skifter plads hvert",
+          "sidebar": "Vis Festtilstand i sidemenuen"
+        },
+        "data_description": {
+          "speakers": "Afspillere fra Music Assistant. En gruppe-afspiller kan også vælges.",
+          "lights": "Lamper der må skifte farve og lysstyrke, når temalys er slået til. De sættes tilbage, som de var.",
+          "follow": "Kontakter og hjælpere, der tændes med festtilstand og slukkes igen bagefter.",
+          "sync": "Højttalere der ikke kan samles, spiller playlisten hver for sig.",
+          "rotate_seconds": "0 betyder, at farverne står stille."
+        }
+      },
+      "edit_theme": {
+        "title": "Ret tema",
+        "data": {
+          "theme": "Tema"
+        }
+      },
+      "theme": {
+        "title": "Tema",
+        "data": {
+          "name": "Navn",
+          "icon": "Ikon (emoji)",
+          "playlist": "Playliste",
+          "color1": "Farve 1",
+          "color2": "Farve 2",
+          "color3": "Farve 3",
+          "color4": "Farve 4",
+          "rotate": "Farverne skifter plads mellem lamperne"
+        },
+        "data_description": {
+          "playlist": "Et navn, som Music Assistant slår op, eller en adresse (URI) fra Music Assistant. Tom betyder ingen musik."
+        }
+      },
+      "delete_theme": {
+        "title": "Slet temaer",
+        "data": {
+          "themes": "Temaer der skal slettes"
+        }
+      }
+    },
+    "error": {
+      "name_missing": "Temaet skal have et navn.",
+      "name_taken": "Der findes allerede et tema med det navn."
+    }
+  },
+  "entity": {
+    "switch": {
+      "theme_lights": {
+        "name": "Temalys"
+      },
+      "speaker": {
+        "name": "Højttaler {name}"
+      }
+    },
+    "select": {
+      "theme": {
+        "name": "Tema"
+      }
+    }
+  },
+  "services": {
+    "start": {
+      "name": "Start festen",
+      "description": "Slår festtilstand til og starter et tema, hvis der er valgt et.",
+      "fields": {
+        "theme": {
+          "name": "Tema",
+          "description": "Temaets navn. Uden tema slås kun festtilstand til."
+        },
+        "speakers": {
+          "name": "Højttalere",
+          "description": "De højttalere der skal være med. Uden dette bruges dem, der er slået til i forvejen."
+        },
+        "lights": {
+          "name": "Temalys",
+          "description": "Slå temalys til eller fra."
+        }
+      }
+    },
+    "stop": {
+      "name": "Slut festen",
+      "description": "Slår festtilstand fra, stopper musikken og sætter lyset tilbage."
+    },
+    "request": {
+      "name": "Ønsk et nummer",
+      "description": "Jukeboks: sætter et nummer i køen på festens højttalere.",
+      "fields": {
+        "media_id": {
+          "name": "Nummer",
+          "description": "Navn eller adresse (URI) fra Music Assistant."
+        },
+        "media_type": {
+          "name": "Type",
+          "description": "Hvad der ønskes. Findes selv, hvis feltet er tomt."
+        },
+        "position": {
+          "name": "Placering",
+          "description": "next: lige efter det nummer der spiller, add: bagerst i køen, play: nu."
+        }
+      }
+    },
+    "search": {
+      "name": "Søg musik",
+      "description": "Søger i Music Assistant og giver resultaterne tilbage.",
+      "fields": {
+        "query": {
+          "name": "Søgning",
+          "description": "Det der skal søges efter."
+        },
+        "media_types": {
+          "name": "Typer",
+          "description": "Hvad der skal søges i."
+        },
+        "limit": {
+          "name": "Antal",
+          "description": "Højeste antal resultater pr. type."
+        }
+      }
+    },
+    "queue": {
+      "name": "Hent køen",
+      "description": "Giver det nummer der spiller og det næste i køen."
+    },
+    "set_theme": {
+      "name": "Gem tema",
+      "description": "Laver et nyt tema eller retter det, der allerede har navnet.",
+      "fields": {
+        "name": {
+          "name": "Navn",
+          "description": "Temaets navn."
+        },
+        "icon": {
+          "name": "Ikon",
+          "description": "En emoji til knappen."
+        },
+        "playlist": {
+          "name": "Playliste",
+          "description": "Navn eller adresse (URI) fra Music Assistant."
+        },
+        "colors": {
+          "name": "Farver",
+          "description": "En liste af farver, hver som [rød, grøn, blå]."
+        },
+        "rotate": {
+          "name": "Farverne skifter plads",
+          "description": "Om farverne skal skifte plads mellem lamperne."
+        }
+      }
+    },
+    "delete_theme": {
+      "name": "Slet tema",
+      "description": "Sletter et tema.",
+      "fields": {
+        "theme": {
+          "name": "Tema",
+          "description": "Temaets navn."
+        }
+      }
+    }
+  }
+}

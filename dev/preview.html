@@ -1,0 +1,133 @@
+<!doctype html>
+<!--
+  Shows the page with made-up data, without Home Assistant. Open the file in a browser, or take a picture:
+    google-chrome --headless=new --no-sandbox --user-data-dir=/tmp/fest-preview --window-size=1100,1500 \
+      --virtual-time-budget=3000 --screenshot=preview.png "file://$PWD/dev/preview.html#dark,search"
+  Words after # (comma separated): dark, off (party off), card (the dashboard card), en, search, empty, odd (awkward names), test.
+-->
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Festtilstand preview</title>
+    <style>
+      body { margin: 0; font-family: Roboto, "Segoe UI", sans-serif; }
+      body.light { --primary-background-color: #fafafa; --card-background-color: #fff; --primary-text-color: #212121;
+        --secondary-text-color: #727272; --secondary-background-color: #e5e5e5; --divider-color: rgba(0,0,0,.12);
+        --primary-color: #03a9f4; --text-primary-color: #fff; background: #fafafa; }
+      body.dark { --primary-background-color: #111; --card-background-color: #1c1c1c; --primary-text-color: #e1e1e1;
+        --secondary-text-color: #9b9b9b; --secondary-background-color: #2b2b2b; --divider-color: rgba(255,255,255,.12);
+        --primary-color: #03a9f4; --text-primary-color: #fff; --app-header-background-color: #1c1c1c; background: #111; }
+      ha-card { display: block; max-width: 520px; margin: 16px; border-radius: 12px; background: var(--card-background-color);
+        border: 1px solid var(--divider-color); }
+    </style>
+  </head>
+  <body>
+    <script src="../custom_components/festtilstand/frontend/festtilstand-panel.js"></script>
+    <script>
+      const flags = new Set(location.hash.slice(1).split(",").filter(Boolean));
+      document.body.className = flags.has("dark") ? "dark" : "light";
+      customElements.define("ha-menu-button", class extends HTMLElement {
+        connectedCallback() { this.textContent = "☰"; this.style.cssText = "padding:0 12px;font-size:1.4rem"; }
+      });
+      customElements.define("ha-card", class extends HTMLElement {});
+
+      const on = !flags.has("off");
+      const themes = [
+        { id: "80er", name: "80'er", icon: "🕺", colors: [[255, 20, 147], [0, 229, 255], [148, 0, 211], [255, 221, 0]] },
+        { id: "90er", name: "90'er", icon: "📼", colors: [[120, 255, 0], [255, 120, 0], [0, 90, 255], [255, 0, 200]] },
+        { id: "00er", name: "00'er", icon: "💿", colors: [[0, 160, 255], [255, 60, 160], [140, 80, 255], [0, 255, 170]] },
+        { id: "moderne", name: "Moderne", icon: "🎧", colors: [[255, 0, 90], [90, 0, 255], [0, 200, 255], [255, 80, 0]] },
+        { id: "bodega", name: "Bodega-klassikere", icon: "🍺", colors: [[255, 147, 41], [200, 30, 0], [255, 180, 100]] },
+        { id: "jul", name: "Julemusik", icon: "🎄", colors: [[255, 0, 0], [0, 160, 30], [255, 170, 60]] },
+        { id: "sommer", name: "Sommerparty", icon: "🌴", colors: [[0, 210, 190], [255, 200, 0], [255, 90, 70], [255, 60, 150]] },
+        { id: "nytaar", name: "Nytår", icon: "🎆", colors: [[255, 190, 40], [20, 40, 255], [255, 220, 160], [150, 0, 255]] },
+      ];
+      if (flags.has("odd")) themes.push({ id: "x", name: "<b>Kode & \"tegn\"</b>", icon: "🧪", colors: [[90, 90, 90]] });
+      const players = flags.has("empty") ? [] : [
+        ["media_player.kitchen", "Køkken", 0.28, "playing"],
+        ["media_player.bath", "Badeværelse", 0.34, "idle"],
+        ["media_player.garage", flags.has("odd") ? "Garage med et meget langt navn der ikke kan være der" : "Garage", 0.5, "unavailable"],
+      ];
+      const states = {
+        "switch.festtilstand": { entity_id: "switch.festtilstand", state: on ? "on" : "off", attributes: {
+          leader: players.length ? "media_player.kitchen" : null, players: players.slice(0, 1).map((p) => p[0]),
+          speakers: players.map((p) => p[0]) } },
+        "switch.festtilstand_temalys": { entity_id: "switch.festtilstand_temalys", state: on ? "on" : "off", attributes: { lights: [] } },
+        "select.festtilstand_tema": { entity_id: "select.festtilstand_tema", state: on ? "80'er" : "Intet", attributes: {
+          options: ["Intet", ...themes.map((t) => t.name)], theme_id: on ? "80er" : null, themes } },
+      };
+      const entities = Object.fromEntries(Object.keys(states).map((id) => [id, { platform: "festtilstand" }]));
+      players.forEach(([id, name, volume, state], i) => {
+        const sw = `switch.festtilstand_hojttaler_${i}`;
+        states[sw] = { entity_id: sw, state: state === "unavailable" ? "unavailable" : i < 2 ? "on" : "off", attributes: { player: id } };
+        entities[sw] = { platform: "festtilstand" };
+        states[id] = { entity_id: id, state, attributes: { friendly_name: name, volume_level: volume,
+          media_title: i === 0 ? "Take On Me" : undefined, media_artist: i === 0 ? "a-ha" : undefined, media_content_id: "x" } };
+      });
+      const tracks = [
+        { name: "Dancing Queen", version: "", uri: "tidal://track/1", artists: [{ name: "ABBA" }] },
+        { name: "Girls Just Want to Have Fun", version: "Remastered", uri: "tidal://track/2", artists: [{ name: "Cyndi Lauper" }] },
+        { name: "Et nummer med et meget langt navn der bliver ved og ved og ved og ved", version: "", uri: "tidal://track/3",
+          artists: [{ name: "Kunstner et" }, { name: "Kunstner to" }] },
+      ];
+      window.calls = [];
+      const hass = {
+        language: flags.has("en") ? "en" : "da",
+        states,
+        entities,
+        hassUrl: (path) => path,
+        callService: async (domain, service, data) => { window.calls.push([domain, service, data]); },
+        callWS: async (msg) => {
+          window.calls.push(["ws", msg.service, msg.service_data]);
+          if (msg.service === "search") return { response: { tracks } };
+          return { response: { leader: "media_player.kitchen", queue: { next_item: { name: "Toto - Africa" } } } };
+        },
+      };
+      const el = document.createElement(flags.has("card") ? "festtilstand-card" : "festtilstand-panel");
+      if (flags.has("card")) el.setConfig({ hide: [] });
+      el.hass = hass;
+      document.body.appendChild(el);
+      window.el = el;
+      /* "test": presses every kind of button and writes the calls that were made into the page. */
+      if (flags.has("test")) {
+        const root = el.shadowRoot;
+        const press = (selector) => root.querySelector(selector).click();
+        setTimeout(async () => {
+          press('[data-act="party"]');
+          press('[data-act="lights"]');
+          press('[data-act="theme"][data-id="90er"]');
+          press('[data-act="speaker"]');
+          press('[data-act="stopmusic"]');
+          press('[data-act="toggle"]');
+          press('[data-act="next"]');
+          const range = root.querySelector("input[type=range]");
+          range.value = 55;
+          range.dispatchEvent(new Event("input", { bubbles: true }));
+          range.dispatchEvent(new Event("change", { bubbles: true }));
+          root.getElementById("q").value = "dancing";
+          root.querySelector("form").dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+          await new Promise((done) => setTimeout(done, 100));
+          press('[data-act="wish"][data-pos="next"]');
+          await new Promise((done) => setTimeout(done, 100));
+          const out = document.createElement("pre");
+          out.id = "out";
+          out.textContent = JSON.stringify({
+            calls: window.calls,
+            percent: root.querySelector(".pct").textContent,
+            results: root.querySelectorAll(".res").length,
+            toast: root.getElementById("toast").textContent,
+            fieldKept: root.getElementById("q").value,
+          });
+          document.body.appendChild(out);
+        }, 200);
+      }
+      if (flags.has("search") && on && players.length) {
+        setTimeout(() => {
+          el.shadowRoot.getElementById("q").value = "dancing";
+          el.shadowRoot.querySelector("form").dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+        }, 200);
+      }
+    </script>
+  </body>
+</html>

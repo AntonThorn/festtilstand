@@ -1,0 +1,204 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Festtilstand (party mode)",
+        "description": "Choose what the party may use. Everything can be changed later under Configure, and eight themes are made for you.",
+        "data": {
+          "speakers": "Speakers",
+          "lights": "Theme lights",
+          "follow": "Also switch these on"
+        },
+        "data_description": {
+          "speakers": "Players from Music Assistant. A group player can be chosen too.",
+          "lights": "Lights that may change colour and brightness while the theme lights are on. They are put back as they were.",
+          "follow": "Switches and helpers that are turned on with party mode and off again afterwards, for example a helper that pauses other automations."
+        }
+      }
+    },
+    "abort": {
+      "single_instance_allowed": "Festtilstand is already set up."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Festtilstand",
+        "menu_options": {
+          "settings": "Speakers, lights and settings",
+          "add_theme": "Add a theme",
+          "edit_theme": "Change a theme",
+          "delete_theme": "Delete themes"
+        }
+      },
+      "settings": {
+        "title": "Speakers, lights and settings",
+        "data": {
+          "speakers": "Speakers",
+          "lights": "Theme lights",
+          "follow": "Also switch these on",
+          "shuffle": "Shuffle the theme's playlist",
+          "sync": "Let the speakers play in sync when they can",
+          "stop_music": "Stop the music when party mode is switched off",
+          "brightness": "Brightness of the theme lights",
+          "rotate_seconds": "The colours change places every",
+          "sidebar": "Show Festtilstand in the sidebar"
+        },
+        "data_description": {
+          "speakers": "Players from Music Assistant. A group player can be chosen too.",
+          "lights": "Lights that may change colour and brightness while the theme lights are on. They are put back as they were.",
+          "follow": "Switches and helpers that are turned on with party mode and off again afterwards.",
+          "sync": "Speakers that cannot be joined play the playlist on their own.",
+          "rotate_seconds": "0 keeps the colours where they are."
+        }
+      },
+      "edit_theme": {
+        "title": "Change a theme",
+        "data": {
+          "theme": "Theme"
+        }
+      },
+      "theme": {
+        "title": "Theme",
+        "data": {
+          "name": "Name",
+          "icon": "Icon (emoji)",
+          "playlist": "Playlist",
+          "color1": "Colour 1",
+          "color2": "Colour 2",
+          "color3": "Colour 3",
+          "color4": "Colour 4",
+          "rotate": "The colours change places between the lights"
+        },
+        "data_description": {
+          "playlist": "A name that Music Assistant looks up, or a URI from Music Assistant. Empty means no music."
+        }
+      },
+      "delete_theme": {
+        "title": "Delete themes",
+        "data": {
+          "themes": "Themes to delete"
+        }
+      }
+    },
+    "error": {
+      "name_missing": "The theme needs a name.",
+      "name_taken": "There is already a theme with that name."
+    }
+  },
+  "entity": {
+    "switch": {
+      "theme_lights": {
+        "name": "Theme lights"
+      },
+      "speaker": {
+        "name": "Speaker {name}"
+      }
+    },
+    "select": {
+      "theme": {
+        "name": "Theme"
+      }
+    }
+  },
+  "services": {
+    "start": {
+      "name": "Start the party",
+      "description": "Switches party mode on and starts a theme if one is given.",
+      "fields": {
+        "theme": {
+          "name": "Theme",
+          "description": "The name of the theme. Without a theme only party mode is switched on."
+        },
+        "speakers": {
+          "name": "Speakers",
+          "description": "The speakers that take part. Without this the ones already switched on are used."
+        },
+        "lights": {
+          "name": "Theme lights",
+          "description": "Switch the theme lights on or off."
+        }
+      }
+    },
+    "stop": {
+      "name": "End the party",
+      "description": "Switches party mode off, stops the music and puts the lights back."
+    },
+    "request": {
+      "name": "Request a song",
+      "description": "Jukebox: puts a song in the queue of the party speakers.",
+      "fields": {
+        "media_id": {
+          "name": "Song",
+          "description": "A name or a URI from Music Assistant."
+        },
+        "media_type": {
+          "name": "Type",
+          "description": "What is requested. Found automatically when left empty."
+        },
+        "position": {
+          "name": "Position",
+          "description": "next: right after the song that is playing, add: at the end of the queue, play: now."
+        }
+      }
+    },
+    "search": {
+      "name": "Search music",
+      "description": "Searches Music Assistant and returns the results.",
+      "fields": {
+        "query": {
+          "name": "Query",
+          "description": "What to search for."
+        },
+        "media_types": {
+          "name": "Types",
+          "description": "What to search in."
+        },
+        "limit": {
+          "name": "Limit",
+          "description": "Highest number of results per type."
+        }
+      }
+    },
+    "queue": {
+      "name": "Get the queue",
+      "description": "Returns the song that is playing and the next one in the queue."
+    },
+    "set_theme": {
+      "name": "Save a theme",
+      "description": "Makes a new theme or changes the one that already has the name.",
+      "fields": {
+        "name": {
+          "name": "Name",
+          "description": "The name of the theme."
+        },
+        "icon": {
+          "name": "Icon",
+          "description": "An emoji for the button."
+        },
+        "playlist": {
+          "name": "Playlist",
+          "description": "A name or a URI from Music Assistant."
+        },
+        "colors": {
+          "name": "Colours",
+          "description": "A list of colours, each as [red, green, blue]."
+        },
+        "rotate": {
+          "name": "The colours change places",
+          "description": "Whether the colours change places between the lights."
+        }
+      }
+    },
+    "delete_theme": {
+      "name": "Delete a theme",
+      "description": "Deletes a theme.",
+      "fields": {
+        "theme": {
+          "name": "Theme",
+          "description": "The name of the theme."
+        }
+      }
+    }
+  }
+}

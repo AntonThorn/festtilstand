@@ -1,0 +1,23 @@
+{
+  "domain": "festtilstand",
+  "name": "Festtilstand",
+  "after_dependencies": [
+    "frontend",
+    "panel_custom",
+    "music_assistant"
+  ],
+  "codeowners": [
+    "@AntonThorn"
+  ],
+  "config_flow": true,
+  "dependencies": [
+    "http"
+  ],
+  "documentation": "https://github.com/AntonThorn/festtilstand",
+  "integration_type": "service",
+  "iot_class": "calculated",
+  "issue_tracker": "https://github.com/AntonThorn/festtilstand/issues",
+  "requirements": [],
+  "single_config_entry": true,
+  "version": "0.1.0"
+}
