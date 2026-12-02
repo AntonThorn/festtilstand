@@ -20,7 +20,7 @@ async def test_entities(house: House) -> None:
     theme = hass.states.get(house.entity_id("theme"))
     assert theme.state == "None"
     assert theme.attributes["options"][:3] == ["None", "80'er", "90'er"]
-    assert len(theme.attributes["themes"]) == 8
+    assert len(theme.attributes["themes"]) == 19
     kitchen = hass.states.get(house.entity_id(f"speaker_{KITCHEN}"))
     assert kitchen.attributes["player"] == KITCHEN
     assert kitchen.attributes["friendly_name"] == "Festtilstand Speaker Kitchen"
@@ -164,6 +164,12 @@ async def test_request(house: House) -> None:
         {"entity_id": [KITCHEN], "media_id": "Dancing Queen", "media_type": "track", "enqueue": "add"}
     ]
     assert house.calls["shuffle"] == []
+    # A wish is put next when Music Assistant cannot be asked where the other wishes are.
+    house.clear()
+    await hass.services.async_call(DOMAIN, "request", {"media_id": "Africa", "media_type": "track"}, blocking=True)
+    assert house.data("play") == [
+        {"entity_id": [KITCHEN], "media_id": "Africa", "media_type": "track", "enqueue": "next"}
+    ]
 
 
 async def test_search_and_queue(house: House) -> None:
@@ -187,7 +193,13 @@ async def test_search_and_queue(house: House) -> None:
     assert result["tracks"][0]["uri"] == "tidal://track/1"
     assert dict(search[0].data) == {"config_entry_id": "ma1", "name": "dancing", "media_type": ["track"], "limit": 10}
     result = await hass.services.async_call(DOMAIN, "queue", {}, blocking=True, return_response=True)
-    assert result == {"leader": KITCHEN, "queue": {"current_item": {"name": "A"}, "next_item": {"name": "B"}}}
+    # Without the Music Assistant client only the next song is known.
+    assert result == {
+        "leader": KITCHEN,
+        "queue": {"current_item": {"name": "A"}, "next_item": {"name": "B"}},
+        "items": None,
+        "more": 0,
+    }
     assert dict(queue[0].data) == {"entity_id": KITCHEN}
 
 
@@ -208,18 +220,20 @@ async def test_set_and_delete_theme(house: House) -> None:
         "playlist": "Schlager Party",
         "colors": [[255, 0, 0], [0, 0, 255]],
         "rotate": True,
+        "group": "party",
+        "brightness": None,
     }
     assert "Schlager" in hass.states.get(house.entity_id("theme")).attributes["options"]
     # The same name again changes the theme and keeps what is not given.
     await hass.services.async_call(DOMAIN, "set_theme", {"name": "schlager", "rotate": False}, blocking=True)
     await hass.async_block_till_done()
     themes = house.entry.options["themes"]
-    assert len(themes) == 9
+    assert len(themes) == 20
     assert themes[-1]["playlist"] == "Schlager Party"
     assert themes[-1]["rotate"] is False
     await hass.services.async_call(DOMAIN, "delete_theme", {"theme": "Schlager"}, blocking=True)
     await hass.async_block_till_done()
-    assert len(house.entry.options["themes"]) == 8
+    assert len(house.entry.options["themes"]) == 19
 
 
 async def test_state_survives_reload(house: House) -> None:

@@ -9,7 +9,18 @@ from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers.service import async_register_admin_service
 import voluptuous as vol
 
-from .const import CONF_SIDEBAR, CONF_UNLOCK_MINUTES, DOMAIN, ENQUEUE_MODES, MEDIA_TYPES, fail
+from .const import (
+    CONF_SIDEBAR,
+    CONF_THEMES,
+    CONF_UNLOCK_MINUTES,
+    DOMAIN,
+    ENQUEUE_MODES,
+    MEDIA_TYPES,
+    THEME_GROUPS,
+    THEMES_ADDED_0_3,
+    fail,
+    with_new_themes,
+)
 from .manager import Manager
 from .panel import async_register_frontend, async_remove_frontend
 
@@ -97,6 +108,9 @@ async def async_setup(hass: HomeAssistant, config: dict) -> bool:  # noqa: PLR09
         }
 
     async def _request(call: ServiceCall) -> None:
+        # A wish is open to everybody. Playing a song in front of the wishes is locked with the queue.
+        if call.data["position"] in ("next", "play"):
+            await _manager(hass).async_require(["queue"], call.context, call.data.get("code"))
         await _manager(hass).async_request(
             call.data["media_id"], call.data.get("media_type"), call.data["position"], call.context
         )
@@ -109,6 +123,9 @@ async def async_setup(hass: HomeAssistant, config: dict) -> bool:  # noqa: PLR09
     async def _queue(call: ServiceCall) -> ServiceResponse:
         return await _manager(hass).async_queue(call.context)
 
+    async def _qr(call: ServiceCall) -> ServiceResponse:
+        return await _manager(hass).async_qr(call.data.get("url"))
+
     async def _set_theme(call: ServiceCall) -> None:
         await _manager(hass).async_save_theme(
             name=call.data["name"],
@@ -116,6 +133,8 @@ async def async_setup(hass: HomeAssistant, config: dict) -> bool:  # noqa: PLR09
             playlist=call.data.get("playlist"),
             colors=call.data.get("colors"),
             rotate=call.data.get("rotate"),
+            group=call.data.get("group"),
+            brightness=call.data.get("brightness"),
         )
 
     async def _delete_theme(call: ServiceCall) -> None:
@@ -178,7 +197,8 @@ async def async_setup(hass: HomeAssistant, config: dict) -> bool:  # noqa: PLR09
             {
                 vol.Required("media_id"): cv.string,
                 vol.Optional("media_type"): vol.In(MEDIA_TYPES),
-                vol.Optional("position", default="next"): vol.In(ENQUEUE_MODES),
+                vol.Optional("position", default="wish"): vol.In(ENQUEUE_MODES),
+                **_CODE,
             }
         ),
     )
@@ -196,6 +216,13 @@ async def async_setup(hass: HomeAssistant, config: dict) -> bool:  # noqa: PLR09
         supports_response=SupportsResponse.ONLY,
     )
     register(DOMAIN, "queue", _queue, schema=vol.Schema({}), supports_response=SupportsResponse.ONLY)
+    register(
+        DOMAIN,
+        "qr",
+        _qr,
+        schema=vol.Schema({vol.Optional("url"): vol.All(cv.string, vol.Length(max=500))}),
+        supports_response=SupportsResponse.ONLY,
+    )
     # Changing the themes is for administrators only.
     async_register_admin_service(
         hass,
@@ -209,12 +236,24 @@ async def async_setup(hass: HomeAssistant, config: dict) -> bool:  # noqa: PLR09
                 vol.Optional("playlist"): cv.string,
                 vol.Optional("colors"): vol.All(cv.ensure_list, [_COLOR], vol.Length(min=1, max=8)),
                 vol.Optional("rotate"): cv.boolean,
+                vol.Optional("group"): vol.In(THEME_GROUPS),
+                vol.Optional("brightness"): vol.All(vol.Coerce(int), vol.Range(min=0, max=100)),
             }
         ),
     )
     async_register_admin_service(
         hass, DOMAIN, "delete_theme", _delete_theme, schema=vol.Schema({vol.Required("theme"): cv.string})
     )
+    return True
+
+
+async def async_migrate_entry(hass: HomeAssistant, entry: FesttilstandConfigEntry) -> bool:
+    """1.2 (version 0.3.0): the new themes are added once to an older installation."""
+    if entry.version > 1:
+        return False
+    if entry.minor_version < 2:
+        themes = with_new_themes(list(entry.options.get(CONF_THEMES, [])), THEMES_ADDED_0_3)
+        hass.config_entries.async_update_entry(entry, options={**entry.options, CONF_THEMES: themes}, minor_version=2)
     return True
 
 

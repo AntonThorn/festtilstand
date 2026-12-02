@@ -150,7 +150,7 @@ async def test_unlock_and_too_many_wrong_codes(house: House) -> None:
 async def test_themes_are_changed_by_admins_only(house: House) -> None:
     with pytest.raises(Unauthorized):
         await _call(house, "set_theme", await _guest(house.hass), name="Polka")
-    assert len(house.entry.options["themes"]) == 8
+    assert len(house.entry.options["themes"]) == 19
 
 
 async def test_options_set_and_remove_the_code(house: House) -> None:

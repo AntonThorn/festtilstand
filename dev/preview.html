@@ -4,7 +4,8 @@
     google-chrome --headless=new --no-sandbox --user-data-dir=/tmp/fest-preview --window-size=1100,1500 \
       --virtual-time-budget=3000 --screenshot=preview.png "file://$PWD/dev/preview.html#dark,search"
   Words after # (comma separated): dark, off (party off), card (the dashboard card), en, search, empty, odd (awkward names),
-  lock (admin code 2468), pin (the code dialog open), test.
+  lock (admin code 2468), pin (the code dialog open), test, auto (no speakers chosen in the settings),
+  display (the big screen), nolights, admin.
 -->
 <html>
   <head>
@@ -43,6 +44,9 @@
         { id: "jul", name: "Julemusik", icon: "🎄", colors: [[255, 0, 0], [0, 160, 30], [255, 170, 60]] },
         { id: "sommer", name: "Sommerparty", icon: "🌴", colors: [[0, 210, 190], [255, 200, 0], [255, 90, 70], [255, 60, 150]] },
         { id: "nytaar", name: "Nytår", icon: "🎆", colors: [[255, 190, 40], [20, 40, 255], [255, 220, 160], [150, 0, 255]] },
+        { id: "hyggemusik", name: "Hyggemusik", icon: "🕯️", group: "cozy", colors: [[255, 170, 90], [255, 140, 60], [255, 200, 140]] },
+        { id: "vennespisning", name: "Vennespisning", icon: "🍝", group: "cozy", colors: [[255, 150, 70], [255, 120, 50], [255, 190, 120]] },
+        { id: "lounge", name: "Lounge", icon: "🍸", group: "cozy", colors: [[120, 60, 200], [40, 80, 200], [200, 60, 140]] },
       ];
       if (flags.has("odd")) themes.push({ id: "x", name: "<b>Kode & \"tegn\"</b>", icon: "🧪", colors: [[90, 90, 90]] });
       const players = flags.has("empty") ? [] : [
@@ -53,20 +57,45 @@
       const states = {
         "switch.festtilstand": { entity_id: "switch.festtilstand", state: on ? "on" : "off", attributes: {
           leader: players.length ? "media_player.kitchen" : null, players: players.slice(0, 1).map((p) => p[0]),
-          speakers: players.map((p) => p[0]),
+          speakers: players.map((p) => p[0]), selected: players.slice(0, 2).map((p) => p[0]),
+          speakers_auto: flags.has("auto"), queue_rev: 0,
           locked: flags.has("lock") ? ["party", "theme", "speakers", "queue"] : [] } },
-        "switch.festtilstand_temalys": { entity_id: "switch.festtilstand_temalys", state: on ? "on" : "off", attributes: { lights: [] } },
+        "switch.festtilstand_temalys": { entity_id: "switch.festtilstand_temalys", state: on ? "on" : "off", attributes: { lights: flags.has("nolights") ? [] : ["light.a"] } },
         "select.festtilstand_tema": { entity_id: "select.festtilstand_tema", state: on ? "80'er" : "Intet", attributes: {
           options: ["Intet", ...themes.map((t) => t.name)], theme_id: on ? "80er" : null, themes } },
       };
       const entities = Object.fromEntries(Object.keys(states).map((id) => [id, { platform: "festtilstand" }]));
       players.forEach(([id, name, volume, state], i) => {
-        const sw = `switch.festtilstand_hojttaler_${i}`;
-        states[sw] = { entity_id: sw, state: state === "unavailable" ? "unavailable" : i < 2 ? "on" : "off", attributes: { player: id } };
-        entities[sw] = { platform: "festtilstand" };
-        states[id] = { entity_id: id, state, attributes: { friendly_name: name, volume_level: volume,
+        states[id] = { entity_id: id, state, attributes: state === "unavailable" ? {} : { friendly_name: name, volume_level: volume,
+          mass_player_type: "player", media_duration: 225, media_position: 62,
+          media_position_updated_at: new Date().toISOString(),
           media_title: i === 0 ? "Take On Me" : undefined, media_artist: i === 0 ? "a-ha" : undefined, media_content_id: "x" } };
       });
+      if (flags.has("auto")) {
+        states["media_player.alle"] = { entity_id: "media_player.alle", state: "off",
+          attributes: { friendly_name: "Alle", mass_player_type: "group", volume_level: 0.2 } };
+        states["media_player.tv"] = { entity_id: "media_player.tv", state: "idle", attributes: { friendly_name: "Ikke fra MA" } };
+      }
+      const queue = [
+        { id: "a", name: "Africa", artist: "Toto", image: null, wish: true },
+        { id: "b", name: "Dancing Queen", artist: "ABBA", image: null, wish: true },
+        { id: "c", name: "Sweet Dreams (Are Made of This)", artist: "Eurythmics", image: null, wish: false },
+        { id: "d", name: "Girls Just Want to Have Fun", artist: "Cyndi Lauper", image: null, wish: false },
+        { id: "e", name: "Livin' on a Prayer", artist: "Bon Jovi", image: null, wish: false },
+        { id: "f", name: "Billie Jean", artist: "Michael Jackson", image: null, wish: false },
+        { id: "g", name: "Kun for mig", artist: "Medina", image: null, wish: false },
+      ];
+      const qrRows = [];
+      for (let y = 0; y < 29; y += 1) {
+        let row = "";
+        for (let x = 0; x < 29; x += 1) {
+          const eye = (x < 7 && y < 7) || (x > 21 && y < 7) || (x < 7 && y > 21);
+          const ex = x > 21 ? x - 22 : x, ey = y > 21 ? y - 22 : y;
+          row += eye ? (ex === 0 || ex === 6 || ey === 0 || ey === 6 || (ex > 1 && ex < 5 && ey > 1 && ey < 5) ? "1" : "0")
+            : ((x * 7 + y * 13 + x * y) % 3 === 0 ? "1" : "0");
+        }
+        qrRows.push(row);
+      }
       const tracks = [
         { name: "Dancing Queen", version: "", uri: "tidal://track/1", artists: [{ name: "ABBA" }] },
         { name: "Girls Just Want to Have Fun", version: "Remastered", uri: "tidal://track/2", artists: [{ name: "Cyndi Lauper" }] },
@@ -79,16 +108,20 @@
         states,
         entities,
         hassUrl: (path) => path,
+        user: { is_admin: flags.has("admin") },
         callService: async (domain, service, data) => { window.calls.push([domain, service, data]); },
         callWS: async (msg) => {
           window.calls.push(["ws", msg.service, msg.service_data]);
           if (msg.service === "search") return { response: { tracks } };
           if (msg.service === "unlock") return { response: { ok: msg.service_data.code === "2468", minutes: 5 } };
-          return { response: { leader: "media_player.kitchen", queue: { next_item: { name: "Toto - Africa" } } } };
+          if (msg.service === "qr") return { response: { url: "http://192.168.1.21:8123/festtilstand", rows: qrRows } };
+          if (flags.has("oldqueue")) return { response: { leader: "media_player.kitchen", queue: { next_item: { name: "Toto - Africa" } }, items: null } };
+          return { response: { leader: "media_player.kitchen", queue: {}, items: queue, more: 31, current_wish: false } };
         },
       };
       const el = document.createElement(flags.has("card") ? "festtilstand-card" : "festtilstand-panel");
-      if (flags.has("card")) el.setConfig({ hide: [] });
+      if (flags.has("card")) el.setConfig({ hide: [], view: flags.has("display") ? "display" : "page" });
+      else if (flags.has("display")) el.route = { prefix: "/festtilstand", path: "/display" };
       el.hass = hass;
       document.body.appendChild(el);
       window.el = el;
@@ -135,17 +168,24 @@
           root.getElementById("q").value = "dancing";
           root.querySelector("#jukebox form").dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
           await wait(100);
+          press('[data-act="wish"][data-pos="wish"]');
+          await wait(50);
           press('[data-act="wish"][data-pos="next"]');
           await wait(100);
+          out.queue = [...root.querySelectorAll("#now .qi")].map((li) => li.textContent.replace(/\s+/g, " ").trim());
           note("every button");
           if (flags.has("lock")) {
             press('[data-act="lock"]');
             press('[data-act="clear"]');
             note("clear after locking again");
             press('[data-act="pin-cancel"]');
-            press('[data-act="wish"][data-pos="add"]');
+            press('[data-act="wish"][data-pos="wish"]');
             await wait(50);
             note("wish while locked");
+            press('[data-act="wish"][data-pos="next"]');
+            await wait(50);
+            note("jump the queue while locked");
+            press('[data-act="pin-cancel"]');
             out.lockButton2 = root.querySelector('[data-act="lock"]').textContent.trim();
             out.titles = [...root.querySelectorAll("h2")].map((h) => h.textContent);
           }

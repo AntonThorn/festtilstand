@@ -3,14 +3,14 @@
     "step": {
       "user": {
         "title": "Festtilstand",
-        "description": "Vælg hvad festen må bruge. Alt kan ændres bagefter under Konfigurer, og otte temaer er lavet på forhånd.",
+        "description": "Vælg hvad festen må bruge. Alt kan ændres bagefter under Konfigurer, og en række temaer er lavet på forhånd. Uden højttalere her kan alle afspillere fra Music Assistant vælges på siden.",
         "data": {
           "speakers": "Højttalere",
           "lights": "Temalys",
           "follow": "Slå også disse til"
         },
         "data_description": {
-          "speakers": "Afspillere fra Music Assistant. En gruppe-afspiller kan også vælges.",
+          "speakers": "Afspillere fra Music Assistant. En gruppe-afspiller kan også vælges. Tomt felt betyder, at alle afspillere fra Music Assistant kan vælges på siden.",
           "lights": "Lamper der må skifte farve og lysstyrke, når temalys er slået til. De sættes tilbage, som de var.",
           "follow": "Kontakter og hjælpere, der tændes med festtilstand og slukkes igen bagefter, fx en hjælper der sætter andre automationer på pause."
         }
@@ -43,14 +43,18 @@
           "stop_music": "Stop musikken, når festtilstand slås fra",
           "brightness": "Lysstyrke for temalys",
           "rotate_seconds": "Farverne skifter plads hvert",
-          "sidebar": "Vis Festtilstand i sidemenuen"
+          "sidebar": "Vis Festtilstand i sidemenuen",
+          "continue_theme": "Fortsæt med temaet, når køen er spillet",
+          "wish_url": "Adresse til ønsker (QR-kode)"
         },
         "data_description": {
-          "speakers": "Afspillere fra Music Assistant. En gruppe-afspiller kan også vælges.",
+          "speakers": "Afspillere fra Music Assistant. En gruppe-afspiller kan også vælges. Tomt felt betyder, at alle afspillere fra Music Assistant kan vælges på siden.",
           "lights": "Lamper der må skifte farve og lysstyrke, når temalys er slået til. De sættes tilbage, som de var.",
           "follow": "Kontakter og hjælpere, der tændes med festtilstand og slukkes igen bagefter.",
           "sync": "Højttalere der ikke kan samles, spiller playlisten hver for sig.",
-          "rotate_seconds": "0 betyder, at farverne står stille."
+          "rotate_seconds": "0 betyder, at farverne står stille.",
+          "continue_theme": "Temaets playliste starter forfra, når ønskerne og playlisten er spillet, eller køen er tømt. Sker ikke efter pause eller Stop musikken.",
+          "wish_url": "Adressen som QR-koden på displayet peger på. Tomt felt betyder siden Festtilstand på den adresse, displayet selv bruger."
         }
       },
       "edit_theme": {
@@ -69,10 +73,13 @@
           "color2": "Farve 2",
           "color3": "Farve 3",
           "color4": "Farve 4",
-          "rotate": "Farverne skifter plads mellem lamperne"
+          "rotate": "Farverne skifter plads mellem lamperne",
+          "group": "Gruppe",
+          "brightness": "Lysstyrke for temaet"
         },
         "data_description": {
-          "playlist": "Et navn, som Music Assistant slår op, eller en adresse (URI) fra Music Assistant. Tom betyder ingen musik."
+          "playlist": "Et navn, som Music Assistant slår op, eller en adresse (URI) fra Music Assistant. Tom betyder ingen musik.",
+          "brightness": "Tomt felt betyder den fælles lysstyrke fra indstillingerne."
         }
       },
       "delete_theme": {
@@ -107,10 +114,16 @@
         "party": "Festtilstand til og fra",
         "theme": "Skift tema og stop musikken",
         "speakers": "Vælg højttalere",
-        "queue": "Tøm køen",
+        "queue": "Tøm køen og spil et nummer foran ønskerne",
         "lights": "Temalys til og fra",
         "volume": "Lydstyrke",
         "transport": "Pause og næste nummer"
+      }
+    },
+    "group": {
+      "options": {
+        "party": "Fest",
+        "cozy": "Hygge"
       }
     }
   },
@@ -205,7 +218,11 @@
         },
         "position": {
           "name": "Placering",
-          "description": "next: lige efter det nummer der spiller, add: bagerst i køen, play: nu."
+          "description": "wish: efter de ønsker der venter, next: lige efter det nummer der spiller, add: bagerst i køen, play: nu."
+        },
+        "code": {
+          "name": "Admin-kode",
+          "description": "Skal kun med, når handlingen er låst med admin-koden."
         }
       }
     },
@@ -229,7 +246,7 @@
     },
     "queue": {
       "name": "Hent køen",
-      "description": "Giver det nummer der spiller og det næste i køen."
+      "description": "Giver det nummer der spiller og de numre der kommer, med mærke på ønskerne."
     },
     "set_theme": {
       "name": "Gem tema",
@@ -254,6 +271,14 @@
         "rotate": {
           "name": "Farverne skifter plads",
           "description": "Om farverne skal skifte plads mellem lamperne."
+        },
+        "group": {
+          "name": "Gruppe",
+          "description": "party (fest) eller cozy (hygge): hvor temaet står på siden."
+        },
+        "brightness": {
+          "name": "Lysstyrke",
+          "description": "Temaets egen lysstyrke i procent. 0 betyder den fælles lysstyrke."
         }
       }
     },
@@ -343,7 +368,7 @@
     },
     "clear_queue": {
       "name": "Tøm køen",
-      "description": "Sletter alle numre i køen. Musikken stopper.",
+      "description": "Sletter alle numre i køen. Er der valgt et tema, starter det forfra; ellers stopper musikken.",
       "fields": {
         "code": {
           "name": "Admin-kode",
@@ -358,6 +383,16 @@
         "code": {
           "name": "Admin-kode",
           "description": "Koden der skal prøves."
+        }
+      }
+    },
+    "qr": {
+      "name": "Hent QR-kode",
+      "description": "Giver adressen til ønsker og den samme adresse som QR-kode.",
+      "fields": {
+        "url": {
+          "name": "Adresse",
+          "description": "Bruges, når der ikke står en adresse i indstillingerne."
         }
       }
     }

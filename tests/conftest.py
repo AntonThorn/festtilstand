@@ -126,13 +126,15 @@ SERVICES = {
 
 
 @pytest.fixture
-def options() -> dict[str, Any]:
+def options(request: pytest.FixtureRequest) -> dict[str, Any]:
+    """The options of the house. A test changes some with parametrize("options", [...], indirect=True)."""
     return {
         **DEFAULT_OPTIONS,
         "speakers": [KITCHEN, BATH, EVERYWHERE],
         "lights": [STRIP, SPOT, WHITE, PLAIN],
         "follow": [GUESTS],
         "themes": copy.deepcopy(DEFAULT_THEMES),
+        **getattr(request, "param", {}),
     }
 
 

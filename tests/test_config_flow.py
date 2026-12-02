@@ -52,6 +52,7 @@ async def test_settings(house: House) -> None:
             "speakers": [BATH],
             "shuffle": False,
             "sync": True,
+            "continue_theme": False,
             "stop_music": False,
             "brightness": 60,
             "rotate_seconds": 0,
@@ -65,7 +66,9 @@ async def test_settings(house: House) -> None:
     assert options["lights"] == []
     assert options["follow"] == []
     assert options["brightness"] == 60
-    assert len(options["themes"]) == 8
+    assert options["continue_theme"] is False
+    assert options["wish_url"] == ""
+    assert len(options["themes"]) == 19
     assert house.manager.selected_speakers() == [BATH]
 
 
@@ -73,11 +76,21 @@ async def test_add_theme(house: House) -> None:
     flow = house.hass.config_entries.options
     result = await _menu(house, "add_theme")
     assert result["step_id"] == "theme"
-    result = await flow.async_configure(result["flow_id"], {"name": "julemusik", "color1": [1, 2, 3], "rotate": True})
+    result = await flow.async_configure(
+        result["flow_id"], {"name": "julemusik", "color1": [1, 2, 3], "rotate": True, "group": "party"}
+    )
     assert result["errors"] == {"name": "name_taken"}
     result = await flow.async_configure(
         result["flow_id"],
-        {"name": "Rock & æøå", "playlist": "Rock Classics", "color1": [1, 2, 3], "color3": [4, 5, 6], "rotate": False},
+        {
+            "name": "Rock & æøå",
+            "playlist": "Rock Classics",
+            "color1": [1, 2, 3],
+            "color3": [4, 5, 6],
+            "rotate": False,
+            "group": "cozy",
+            "brightness": 35,
+        },
     )
     assert result["type"] is FlowResultType.CREATE_ENTRY
     assert house.entry.options["themes"][-1] == {
@@ -87,6 +100,8 @@ async def test_add_theme(house: House) -> None:
         "playlist": "Rock Classics",
         "colors": [[1, 2, 3], [4, 5, 6]],
         "rotate": False,
+        "group": "cozy",
+        "brightness": 35,
     }
 
 
@@ -97,11 +112,19 @@ async def test_edit_theme(house: House) -> None:
     assert result["step_id"] == "theme"
     result = await flow.async_configure(
         result["flow_id"],
-        {"name": "Jul", "icon": "🎅", "playlist": "tidal://playlist/1", "color1": [255, 0, 0], "rotate": False},
+        {
+            "name": "Jul",
+            "icon": "🎅",
+            "playlist": "tidal://playlist/1",
+            "color1": [255, 0, 0],
+            "rotate": False,
+            "group": "party",
+        },
     )
     assert result["type"] is FlowResultType.CREATE_ENTRY
     themes = house.entry.options["themes"]
-    assert len(themes) == 8
+    assert len(themes) == 19
+    assert next(t for t in themes if t["id"] == "lounge")["brightness"] == 30
     jul = next(t for t in themes if t["id"] == "jul")
     assert (jul["name"], jul["icon"], jul["playlist"], jul["colors"]) == (
         "Jul",
@@ -118,7 +141,9 @@ async def test_delete_themes(house: House) -> None:
     result = await _menu(house, "delete_theme")
     result = await flow.async_configure(result["flow_id"], {"themes": ["jul", "nytaar"]})
     assert result["type"] is FlowResultType.CREATE_ENTRY
-    assert [t["id"] for t in house.entry.options["themes"]] == ["80er", "90er", "00er", "moderne", "bodega", "sommer"]
+    themes = [t["id"] for t in house.entry.options["themes"]]
+    assert themes[:6] == ["80er", "90er", "00er", "moderne", "bodega", "sommer"]
+    assert len(themes) == 17
 
 
 def _keys(node: object, path: str = "") -> set[str]:

@@ -127,13 +127,18 @@ request:
             - playlist
             - radio
     position:
-      default: next
+      default: wish
       selector:
         select:
           options:
+            - wish
             - next
             - add
             - play
+    code:
+      selector:
+        text:
+          type: password
 
 search:
   fields:
@@ -164,6 +169,13 @@ search:
 
 queue:
 
+qr:
+  fields:
+    url:
+      example: "http://homeassistant.local:8123/festtilstand"
+      selector:
+        text:
+
 set_theme:
   fields:
     name:
@@ -186,6 +198,18 @@ set_theme:
     rotate:
       selector:
         boolean:
+    group:
+      selector:
+        select:
+          options:
+            - party
+            - cozy
+    brightness:
+      selector:
+        number:
+          min: 0
+          max: 100
+          unit_of_measurement: "%"
 
 delete_theme:
   fields:

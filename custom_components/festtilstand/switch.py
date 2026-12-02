@@ -20,12 +20,15 @@ _SPEAKER = "speaker_"
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, async_add_entities: AddEntitiesCallback) -> None:
     manager = entry.runtime_data
     registry = er.async_get(hass)
-    wanted = {f"{entry.entry_id}_{_SPEAKER}{player}" for player in manager.speakers}
+    # One switch per speaker chosen in the settings. With none chosen the page offers every
+    # Music Assistant player, and they get no switches.
+    speakers = [] if manager.auto_speakers else manager.speakers
+    wanted = {f"{entry.entry_id}_{_SPEAKER}{player}" for player in speakers}
     for reg_entry in er.async_entries_for_config_entry(registry, entry.entry_id):
         if reg_entry.unique_id.startswith(f"{entry.entry_id}_{_SPEAKER}") and reg_entry.unique_id not in wanted:
             registry.async_remove(reg_entry.entity_id)
     async_add_entities(
-        [PartySwitch(entry), ThemeLightsSwitch(entry), *(SpeakerSwitch(hass, entry, p) for p in manager.speakers)]
+        [PartySwitch(entry), ThemeLightsSwitch(entry), *(SpeakerSwitch(hass, entry, p) for p in speakers)]
     )
 
 
@@ -52,6 +55,9 @@ class PartySwitch(FestEntity, SwitchEntity):
             "leader": self.manager.leader(),
             "players": self.manager.targets(),
             "speakers": self.manager.speakers,
+            "selected": self.manager.selected_speakers(),
+            "speakers_auto": self.manager.auto_speakers,
+            "queue_rev": self.manager.queue_rev,
             "locked": self.manager.locked_actions(),
             "joined": list(self.manager.data["joined"]),
         }

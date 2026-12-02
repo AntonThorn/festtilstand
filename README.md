@@ -60,6 +60,9 @@ og lamper direkte. Lad derfor en vægskærm eller en gæste-tablet kun vise Fest
 bruger, der ikke er administrator.
 
 ## Højttalere og synkron lyd
+Er der ikke valgt højttalere under *Konfigurer*, viser siden alle afspillere fra Music Assistant som knapper,
+og man trykker på dem, der skal spille med. Vælg højttalere under *Konfigurer* for at begrænse listen.
+
 Når flere højttalere er slået til, prøver Festtilstand at samle dem, så de spiller synkront med den første.
 Højttalere der ikke kan samles, spiller playlisten hver for sig – og da playlisten blandes, kan de spille
 forskellige numre. Skal flere rum spille det samme, er det sikreste at vælge en **gruppe-afspiller** fra Music
@@ -72,6 +75,21 @@ hide:            # valgfrit: head, themes, speakers, now, jukebox
   - jukebox
 ```
 Kortet er tilgængeligt uden at tilføje en ressource.
+
+## Jukeboks, kø og display
+Gæster søger og trykker **Ønsk**: nummeret lægges efter de ønsker, der allerede venter, og før resten af temaets
+numre. **Spil som næste** går foran ønskerne og kan låses med admin-koden (sammen med *Tøm køen*). Når køen er
+spillet eller tømt, starter temaets playliste forfra (kan slås fra under *Konfigurer*).
+
+Displayet er en stor visning uden knapper med nu spiller, kø og en QR-kode til siden, hvor man ønsker numre:
+åbn `/festtilstand/display`, eller brug kortet:
+```yaml
+type: custom:festtilstand-card
+view: display
+qr: true         # valgfrit: false skjuler QR-koden
+```
+QR-koden peger på siden Festtilstand på den adresse, displayet selv bruger; en anden adresse kan skrives under
+*Konfigurer*. Gæsterne skal kunne logge ind i Home Assistant, fx med en fælles gæstebruger.
 
 ## Entiteter
 | Entitet | Hvad |

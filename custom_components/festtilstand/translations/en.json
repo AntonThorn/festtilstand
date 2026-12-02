@@ -3,14 +3,14 @@
     "step": {
       "user": {
         "title": "Festtilstand (party mode)",
-        "description": "Choose what the party may use. Everything can be changed later under Configure, and eight themes are made for you.",
+        "description": "Choose what the party may use. Everything can be changed later under Configure, and a number of themes are made in advance. With no speakers here every Music Assistant player can be chosen on the page.",
         "data": {
           "speakers": "Speakers",
           "lights": "Theme lights",
           "follow": "Also switch these on"
         },
         "data_description": {
-          "speakers": "Players from Music Assistant. A group player can be chosen too.",
+          "speakers": "Players from Music Assistant. A group player can be chosen too. Empty means every Music Assistant player can be chosen on the page.",
           "lights": "Lights that may change colour and brightness while the theme lights are on. They are put back as they were.",
           "follow": "Switches and helpers that are turned on with party mode and off again afterwards, for example a helper that pauses other automations."
         }
@@ -43,14 +43,18 @@
           "stop_music": "Stop the music when party mode is switched off",
           "brightness": "Brightness of the theme lights",
           "rotate_seconds": "The colours change places every",
-          "sidebar": "Show Festtilstand in the sidebar"
+          "sidebar": "Show Festtilstand in the sidebar",
+          "continue_theme": "Continue with the theme when the queue has been played",
+          "wish_url": "Address for wishes (QR code)"
         },
         "data_description": {
-          "speakers": "Players from Music Assistant. A group player can be chosen too.",
+          "speakers": "Players from Music Assistant. A group player can be chosen too. Empty means every Music Assistant player can be chosen on the page.",
           "lights": "Lights that may change colour and brightness while the theme lights are on. They are put back as they were.",
           "follow": "Switches and helpers that are turned on with party mode and off again afterwards.",
           "sync": "Speakers that cannot be joined play the playlist on their own.",
-          "rotate_seconds": "0 keeps the colours where they are."
+          "rotate_seconds": "0 keeps the colours where they are.",
+          "continue_theme": "The theme's playlist starts again when the wishes and the playlist have been played, or the queue is cleared. Not after a pause or Stop the music.",
+          "wish_url": "The address the QR code on the display points to. Empty means the Festtilstand page at the address the display itself uses."
         }
       },
       "edit_theme": {
@@ -69,10 +73,13 @@
           "color2": "Colour 2",
           "color3": "Colour 3",
           "color4": "Colour 4",
-          "rotate": "The colours change places between the lights"
+          "rotate": "The colours change places between the lights",
+          "group": "Group",
+          "brightness": "Light level of the theme"
         },
         "data_description": {
-          "playlist": "A name that Music Assistant looks up, or a URI from Music Assistant. Empty means no music."
+          "playlist": "A name that Music Assistant looks up, or a URI from Music Assistant. Empty means no music.",
+          "brightness": "Empty means the common light level from the settings."
         }
       },
       "delete_theme": {
@@ -107,10 +114,16 @@
         "party": "Party mode on and off",
         "theme": "Change theme and stop the music",
         "speakers": "Choose speakers",
-        "queue": "Clear the queue",
+        "queue": "Clear the queue and play a song in front of the wishes",
         "lights": "Theme lights on and off",
         "volume": "Volume",
         "transport": "Pause and next song"
+      }
+    },
+    "group": {
+      "options": {
+        "party": "Party",
+        "cozy": "Cozy"
       }
     }
   },
@@ -205,7 +218,11 @@
         },
         "position": {
           "name": "Position",
-          "description": "next: right after the song that is playing, add: at the end of the queue, play: now."
+          "description": "wish: after the wishes that wait, next: right after the song that plays, add: at the end of the queue, play: now."
+        },
+        "code": {
+          "name": "Admin code",
+          "description": "Only needed when the action is locked with the admin code."
         }
       }
     },
@@ -229,7 +246,7 @@
     },
     "queue": {
       "name": "Get the queue",
-      "description": "Returns the song that is playing and the next one in the queue."
+      "description": "Gives the song that plays and the songs that come, with the wishes marked."
     },
     "set_theme": {
       "name": "Save a theme",
@@ -254,6 +271,14 @@
         "rotate": {
           "name": "The colours change places",
           "description": "Whether the colours change places between the lights."
+        },
+        "group": {
+          "name": "Group",
+          "description": "party or cozy: where the theme is shown on the page."
+        },
+        "brightness": {
+          "name": "Light level",
+          "description": "The theme's own light level in percent. 0 means the common level."
         }
       }
     },
@@ -343,7 +368,7 @@
     },
     "clear_queue": {
       "name": "Clear the queue",
-      "description": "Removes every song from the queue. The music stops.",
+      "description": "Removes every song from the queue. With a theme chosen it starts again; otherwise the music stops.",
       "fields": {
         "code": {
           "name": "Admin code",
@@ -358,6 +383,16 @@
         "code": {
           "name": "Admin code",
           "description": "The code to try."
+        }
+      }
+    },
+    "qr": {
+      "name": "Get QR code",
+      "description": "Gives the address for wishes and the same address as a QR code.",
+      "fields": {
+        "url": {
+          "name": "Address",
+          "description": "Used when there is no address in the settings."
         }
       }
     }

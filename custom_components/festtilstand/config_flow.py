@@ -29,6 +29,7 @@ from .const import (
     CONF_BRIGHTNESS,
     CONF_CODE_HASH,
     CONF_CODE_SALT,
+    CONF_CONTINUE,
     CONF_FOLLOW,
     CONF_LIGHTS,
     CONF_LOCKED,
@@ -40,11 +41,13 @@ from .const import (
     CONF_SYNC,
     CONF_THEMES,
     CONF_UNLOCK_MINUTES,
+    CONF_WISH_URL,
     DEFAULT_OPTIONS,
     DEFAULT_THEMES,
     DOMAIN,
     LOCK_ACTIONS,
     MA_DOMAIN,
+    THEME_GROUPS,
     build_theme,
     hash_code,
     name_taken,
@@ -66,6 +69,7 @@ SETTINGS = {
     **DEVICES,
     vol.Required(CONF_SHUFFLE): BooleanSelector(),
     vol.Required(CONF_SYNC): BooleanSelector(),
+    vol.Required(CONF_CONTINUE): BooleanSelector(),
     vol.Required(CONF_STOP_MUSIC): BooleanSelector(),
     vol.Required(CONF_BRIGHTNESS): NumberSelector(
         NumberSelectorConfig(min=1, max=100, step=1, unit_of_measurement="%", mode=NumberSelectorMode.SLIDER)
@@ -74,6 +78,7 @@ SETTINGS = {
         NumberSelectorConfig(min=0, max=300, step=1, unit_of_measurement="s", mode=NumberSelectorMode.BOX)
     ),
     vol.Required(CONF_SIDEBAR): BooleanSelector(),
+    vol.Optional(CONF_WISH_URL): TextSelector(TextSelectorConfig(type=TextSelectorType.URL)),
 }
 
 LOCK = {
@@ -98,6 +103,12 @@ THEME = {
     vol.Optional("color3"): ColorRGBSelector(),
     vol.Optional("color4"): ColorRGBSelector(),
     vol.Required("rotate"): BooleanSelector(),
+    vol.Required("group"): SelectSelector(
+        SelectSelectorConfig(options=list(THEME_GROUPS), mode=SelectSelectorMode.LIST, translation_key="group")
+    ),
+    vol.Optional("brightness"): NumberSelector(
+        NumberSelectorConfig(min=1, max=100, step=1, unit_of_measurement="%", mode=NumberSelectorMode.BOX)
+    ),
 }
 
 
@@ -110,6 +121,7 @@ class FesttilstandConfigFlow(ConfigFlow, domain=DOMAIN):
     """Set up Festtilstand: pick speakers, lights and switches to follow."""
 
     VERSION = 1
+    MINOR_VERSION = 2
 
     async def async_step_user(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         if user_input is not None:
@@ -177,7 +189,8 @@ class FesttilstandOptionsFlow(OptionsFlow):
 
     async def async_step_settings(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         if user_input is not None:
-            return self._save(**_with_lists(user_input))
+            # An emptied text field is left out of the input.
+            return self._save(**{CONF_WISH_URL: "", **_with_lists(user_input)})
         schema = self.add_suggested_values_to_schema(vol.Schema(SETTINGS), self._options)
         return self.async_show_form(step_id="settings", data_schema=schema)
 
@@ -216,6 +229,8 @@ class FesttilstandOptionsFlow(OptionsFlow):
                     playlist=user_input.get("playlist"),
                     colors=[user_input[key] for key in _COLOR_KEYS if user_input.get(key)],
                     rotate=user_input["rotate"],
+                    group=user_input["group"],
+                    brightness=user_input.get("brightness"),
                 )
                 if old:
                     themes = [theme if t["id"] == old["id"] else t for t in themes]
@@ -229,10 +244,18 @@ class FesttilstandOptionsFlow(OptionsFlow):
                 "icon": old.get("icon", ""),
                 "playlist": old.get("playlist", ""),
                 "rotate": old.get("rotate", True),
+                "group": old.get("group") or THEME_GROUPS[0],
+                **({"brightness": old["brightness"]} if old.get("brightness") else {}),
                 **dict(zip(_COLOR_KEYS, old.get("colors", []), strict=False)),
             }
         else:
-            suggested = {"icon": "🎉", "rotate": True, "color1": [255, 0, 128], "color2": [0, 200, 255]}
+            suggested = {
+                "icon": "🎉",
+                "rotate": True,
+                "group": THEME_GROUPS[0],
+                "color1": [255, 0, 128],
+                "color2": [0, 200, 255],
+            }
         schema = self.add_suggested_values_to_schema(vol.Schema(THEME), suggested)
         return self.async_show_form(step_id="theme", data_schema=schema, errors=errors)
 
