@@ -1,5 +1,5 @@
 /* Festtilstand: the sidebar panel and the dashboard card. Plain custom elements, no build step. */
-const VERSION = "0.1.0";
+const VERSION = "0.2.0";
 
 const TEXT = {
   da: {
@@ -30,6 +30,15 @@ const TEXT = {
     previous: "Forrige",
     playPause: "Afspil eller pause",
     skip: "Næste nummer",
+    clearQueue: "Tøm køen",
+    cleared: "Køen er tømt",
+    locked: "Låst – tryk for at låse op",
+    unlocked: "Låst op – tryk for at låse",
+    codeTitle: "Admin-kode",
+    wrongCode: "Forkert kode",
+    ok: "OK",
+    cancel: "Annullér",
+    erase: "Slet et tegn",
   },
   en: {
     title: "Party mode",
@@ -59,6 +68,15 @@ const TEXT = {
     previous: "Previous",
     playPause: "Play or pause",
     skip: "Next song",
+    clearQueue: "Clear the queue",
+    cleared: "The queue is empty",
+    locked: "Locked – press to unlock",
+    unlocked: "Unlocked – press to lock",
+    codeTitle: "Admin code",
+    wrongCode: "Wrong code",
+    ok: "OK",
+    cancel: "Cancel",
+    erase: "Erase one character",
   },
 };
 
@@ -128,6 +146,21 @@ const STYLE = `
     background: var(--secondary-background-color, #e5e5e5); }
   .hint { margin: 0; color: var(--secondary-text-color); }
   #results .hint { padding-top: 12px; }
+  .lock { flex: 0 1 auto; font-size: 1rem; font-weight: 500; }
+  #pin { position: fixed; inset: 0; z-index: 20; display: flex; align-items: center; justify-content: center;
+    background: rgba(0,0,0,.6); }
+  #pin[hidden] { display: none; }
+  .dialog { width: min(92vw, 320px); padding: 20px; border-radius: 20px; background: var(--card-background-color, #fff);
+    display: grid; gap: 12px; }
+  .dialog h3 { margin: 0; font-size: 1.2rem; font-weight: 600; }
+  .dialog form { display: block; }
+  #code { width: 100%; box-sizing: border-box; min-height: 52px; padding: 0 14px; border-radius: 12px; font: inherit;
+    font-size: 1.5rem; letter-spacing: .3em; text-align: center; color: inherit;
+    background: var(--secondary-background-color, #e5e5e5); border: 1px solid var(--divider-color, rgba(0,0,0,.12)); }
+  .err { min-height: 1.3em; margin: 0; color: var(--error-color, #db4437); text-align: center; }
+  .keys { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .keys button { min-height: 60px; border-radius: 14px; font-size: 1.4rem;
+    background: var(--secondary-background-color, #e5e5e5); }
   #toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); max-width: 90vw; padding: 12px 20px;
     border-radius: 24px; background: var(--primary-text-color); color: var(--primary-background-color);
     opacity: 0; pointer-events: none; transition: opacity .2s; z-index: 10; }
@@ -154,6 +187,13 @@ class FestView extends HTMLElement {
     this._queueKey = "";
     this._dragging = false;
     this._ready = false;
+    this._code = null;
+    this._until = 0;
+    this._pending = null;
+  }
+
+  disconnectedCallback() {
+    this._lockNow();
   }
 
   set hass(hass) {
@@ -184,12 +224,27 @@ class FestView extends HTMLElement {
 
   _build() {
     const sections = SECTIONS.map((name) => `<section id="${name}"${this._hide.has(name) ? " hidden" : ""}></section>`);
-    this.shadowRoot.innerHTML = `<style>${STYLE}</style>${this._frame(sections.join(""))}<div id="toast"></div>`;
+    const keys = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "back", "0", "ok"].map((key) =>
+      key === "ok"
+        ? `<button type="submit" class="on" id="pinok"></button>`
+        : `<button type="button" data-act="key" data-key="${key}">${key === "back" ? "⌫" : key}</button>`
+    );
+    const pin = `<div id="pin" hidden><div class="dialog" role="dialog" aria-modal="true" aria-labelledby="pintitle">
+      <h3 id="pintitle"></h3>
+      <form id="pinform">
+        <input id="code" type="password" inputmode="numeric" autocomplete="off" aria-labelledby="pintitle">
+        <p id="pinerr" class="err" role="alert"></p>
+        <div class="keys">${keys.join("")}</div>
+      </form>
+      <button type="button" class="small" data-act="pin-cancel" id="pincancel"></button>
+    </div></div>`;
+    this.shadowRoot.innerHTML = `<style>${STYLE}</style>${this._frame(sections.join(""))}${pin}<div id="toast"></div>`;
     const root = this.shadowRoot;
     root.addEventListener("click", (ev) => this._click(ev));
     root.addEventListener("submit", (ev) => {
       ev.preventDefault();
-      this._search(root.getElementById("q").value);
+      if (ev.target.id === "pinform") this._submitPin();
+      else this._search(root.getElementById("q").value);
     });
     root.addEventListener("pointerdown", (ev) => {
       if (ev.target.matches && ev.target.matches("input[type=range]")) this._dragging = true;
@@ -201,11 +256,107 @@ class FestView extends HTMLElement {
     root.addEventListener("change", (ev) => {
       if (!ev.target.matches("input[type=range]")) return;
       this._dragging = false;
-      this._call("media_player", "volume_set", {
-        entity_id: ev.target.dataset.player,
-        volume_level: Number(ev.target.value) / 100,
-      });
+      this._send("set_volume", { speaker: ev.target.dataset.player, volume: Number(ev.target.value) });
     });
+  }
+
+  /* ----- the admin code ----- */
+
+  _locked() {
+    const ids = this._ids();
+    const party = ids.party ? this._hass.states[ids.party] : null;
+    return (party && party.attributes.locked) || [];
+  }
+
+  _unlocked() {
+    return this._code !== null && Date.now() < this._until;
+  }
+
+  _needsCode(...actions) {
+    if (this._unlocked()) return false;
+    const locked = this._locked();
+    return actions.some((action) => locked.includes(action));
+  }
+
+  /* Runs the action, after asking for the code when one of the actions is locked. */
+  _guard(actions, run) {
+    if (this._needsCode(...actions)) this._openPin(run);
+    else run();
+  }
+
+  /* Calls one of the integration's services, with the code while the page is unlocked. */
+  _send(service, data = {}) {
+    return this._call("festtilstand", service, this._unlocked() ? { ...data, code: this._code } : data);
+  }
+
+  _openPin(run) {
+    const root = this.shadowRoot;
+    this._pending = run || null;
+    root.getElementById("pintitle").textContent = this._t("codeTitle");
+    root.getElementById("pinok").textContent = this._t("ok");
+    root.getElementById("pincancel").textContent = this._t("cancel");
+    root.querySelector('[data-key="back"]').setAttribute("aria-label", this._t("erase"));
+    root.getElementById("pinerr").textContent = "";
+    const input = root.getElementById("code");
+    input.value = "";
+    root.getElementById("pin").hidden = false;
+    if (window.matchMedia("(pointer: fine)").matches) input.focus();
+  }
+
+  _closePin() {
+    this.shadowRoot.getElementById("pin").hidden = true;
+    this.shadowRoot.getElementById("code").value = "";
+  }
+
+  async _submitPin() {
+    const root = this.shadowRoot;
+    const input = root.getElementById("code");
+    const code = input.value;
+    if (!code) return;
+    let message = this._t("wrongCode");
+    try {
+      const answer = await this._ask("unlock", { code });
+      if (answer.response && answer.response.ok) {
+        const minutes = Number(answer.response.minutes) || 5;
+        this._code = code;
+        this._until = Date.now() + minutes * 60000;
+        clearTimeout(this._relock);
+        this._relock = setTimeout(() => this._lockNow(), minutes * 60000);
+        this._closePin();
+        const run = this._pending;
+        this._pending = null;
+        this._refresh(true);
+        if (run) run();
+        return;
+      }
+    } catch (err) {
+      message = await this._errorText(err);
+    }
+    input.value = "";
+    root.getElementById("pinerr").textContent = message;
+  }
+
+  _lockNow() {
+    clearTimeout(this._relock);
+    this._code = null;
+    this._until = 0;
+    this._pending = null;
+    if (this._ready && this._hass && this.isConnected) this._refresh(true);
+  }
+
+  async _errorText(err) {
+    const hass = this._hass;
+    if (err && err.translation_key && err.translation_domain && hass.loadBackendTranslation) {
+      try {
+        const localize = await hass.loadBackendTranslation("exceptions", err.translation_domain);
+        const key = `component.${err.translation_domain}.exceptions.${err.translation_key}.message`;
+        const text = localize(key, err.translation_placeholders || {});
+        if (text) return text;
+      } catch (ignored) {
+        /* fall back to the message below */
+      }
+    }
+    return (err && err.message) || String(err);
   }
 
   /* Finds the integration's entities by what they are, so renamed entities still work. */
@@ -263,7 +414,7 @@ class FestView extends HTMLElement {
     this._set("head", this._headHtml(on, lights));
     this._set("themes", this._themesHtml(theme));
     if (!this._dragging) this._set("speakers", this._speakersHtml(speakers));
-    this._set("now", on ? this._nowHtml(leader) : "");
+    this._set("now", on ? this._nowHtml(leader, speakers.length > 0) : "");
     this._set("jukebox", on && speakers.length ? this._jukeboxHtml() : "");
     if (on && speakers.length) this._renderResults();
     this._loadQueue(on, leader);
@@ -272,10 +423,20 @@ class FestView extends HTMLElement {
   _headHtml(on, lights) {
     const lit = lights && lights.state === "on";
     const state = (flag) => esc(this._t(flag ? "on" : "off"));
+    const open = this._unlocked();
+    const lock = this._locked().length
+      ? `<button class="big lock" data-act="lock">${open ? "🔓" : "🔒"} ${esc(this._t(open ? "unlocked" : "locked"))}</button>`
+      : "";
     return `<div class="row">
-      <button class="big ${on ? "on" : ""}" data-act="party" aria-pressed="${on}">🎉 ${esc(this._t("party"))}: ${state(on)}</button>
-      <button class="big ${lit ? "on" : ""}" data-act="lights" aria-pressed="${lit}" ${lights ? "" : "disabled"}>💡 ${esc(this._t("lights"))}: ${state(lit)}</button>
+      <button class="big ${on ? "on" : ""}" data-act="party" aria-pressed="${on}">🎉 ${esc(this._t("party"))}: ${state(on)}${this._mark("party")}</button>
+      <button class="big ${lit ? "on" : ""}" data-act="lights" aria-pressed="${lit}" ${lights ? "" : "disabled"}>💡 ${esc(this._t("lights"))}: ${state(lit)}${this._mark("lights")}</button>
+      ${lock}
     </div>`;
+  }
+
+  /* A small lock after the name of something that needs the code right now. */
+  _mark(action) {
+    return this._needsCode(action) ? " 🔒" : "";
   }
 
   _themesHtml(theme) {
@@ -289,11 +450,12 @@ class FestView extends HTMLElement {
     const stop = active
       ? `<div class="below"><button class="small" data-act="stopmusic">⏹ ${esc(this._t("stopMusic"))}</button></div>`
       : "";
-    return `<h2>${esc(this._t("themes"))}</h2><div class="themes">${buttons.join("")}</div>${stop}`;
+    return `<h2>${esc(this._t("themes"))}${this._mark("theme")}</h2><div class="themes">${buttons.join("")}</div>${stop}`;
   }
 
   _speakersHtml(speakers) {
-    const title = `<h2>${esc(this._t("speakers"))}</h2>`;
+    const title = `<h2>${esc(this._t("speakers"))}${this._mark("speakers")}</h2>`;
+    const fixed = this._needsCode("volume") ? "disabled" : "";
     if (!speakers.length) return `${title}<p class="hint">${esc(this._t("noSpeakers"))}</p>`;
     const rows = speakers.map((speaker) => {
       const player = this._hass.states[speaker.attributes.player];
@@ -305,7 +467,7 @@ class FestView extends HTMLElement {
       const slider =
         on && percent !== null
           ? `<input type="range" min="0" max="100" step="1" value="${percent}" data-player="${esc(speaker.attributes.player)}"
-              aria-label="${esc(this._t("volume"))} ${esc(name)}"><span class="pct">${percent} %</span>`
+              aria-label="${esc(this._t("volume"))} ${esc(name)}" ${fixed}><span class="pct">${percent} %</span>`
           : "<span></span><span></span>";
       return `<div class="spk">
         <button class="chip ${on ? "on" : ""}" data-act="speaker" data-id="${esc(speaker.entity_id)}" aria-pressed="${on}"
@@ -315,11 +477,14 @@ class FestView extends HTMLElement {
     return title + rows.join("");
   }
 
-  _nowHtml(leader) {
+  _nowHtml(leader, hasSpeakers) {
     const title = `<h2>${esc(this._t("now"))}</h2>`;
     const attrs = leader ? leader.attributes : {};
+    const clear = hasSpeakers
+      ? `<div class="below"><button class="small" data-act="clear">🗑 ${esc(this._t("clearQueue"))}${this._mark("queue")}</button></div>`
+      : "";
     if (!leader || !attrs.media_title || !["playing", "paused", "buffering"].includes(leader.state)) {
-      return `${title}<p class="hint">${esc(this._t("nothing"))}</p>`;
+      return `${title}<p class="hint">${esc(this._t("nothing"))}</p>${clear}`;
     }
     const picture = attrs.entity_picture || attrs.entity_picture_local;
     const art = picture ? `<img class="art" alt="" src="${esc(this._hass.hassUrl ? this._hass.hassUrl(picture) : picture)}">` : "";
@@ -334,7 +499,7 @@ class FestView extends HTMLElement {
         <button data-act="prev" aria-label="${esc(this._t("previous"))}">⏮</button>
         <button data-act="toggle" aria-label="${esc(this._t("playPause"))}">${leader.state === "playing" ? "⏸" : "▶"}</button>
         <button data-act="next" aria-label="${esc(this._t("skip"))}">⏭</button>
-      </div></div>`;
+      </div></div>${clear}`;
   }
 
   /* Only rendered once, so the search field keeps its text and focus. */
@@ -378,25 +543,64 @@ class FestView extends HTMLElement {
     const el = ev.composedPath().find((node) => node.dataset && node.dataset.act);
     if (!el || el.disabled) return;
     const ids = this._ids();
-    const party = this._hass.states[ids.party];
-    const leader = party && party.attributes.leader;
+    const states = this._hass.states;
     const data = el.dataset;
-    if (data.act === "party") this._toggle(ids.party);
-    else if (data.act === "lights") this._toggle(ids.lights);
-    else if (data.act === "speaker") this._toggle(data.id);
-    else if (data.act === "theme") this._call("festtilstand", "start", { theme: data.id });
-    else if (data.act === "stopmusic") {
-      const theme = this._hass.states[ids.theme];
-      this._call("select", "select_option", { entity_id: ids.theme, option: theme.attributes.options[0] });
-    } else if (data.act === "prev") this._call("media_player", "media_previous_track", { entity_id: leader });
-    else if (data.act === "toggle") this._call("media_player", "media_play_pause", { entity_id: leader });
-    else if (data.act === "next") this._call("media_player", "media_next_track", { entity_id: leader });
-    else if (data.act === "wish") this._wish(data.uri, data.pos);
-  }
-
-  _toggle(entityId) {
-    const state = this._hass.states[entityId];
-    if (state) this._call("switch", state.state === "on" ? "turn_off" : "turn_on", { entity_id: entityId });
+    const on = (entityId) => Boolean(states[entityId]) && states[entityId].state === "on";
+    switch (data.act) {
+      case "party":
+        this._guard(["party"], () => this._send(on(ids.party) ? "stop" : "start"));
+        break;
+      case "lights":
+        this._guard(["lights"], () => this._send("set_lights", { on: !on(ids.lights) }));
+        break;
+      case "speaker":
+        this._guard(["speakers"], () =>
+          this._send("set_speaker", { speaker: states[data.id].attributes.player, on: !on(data.id) })
+        );
+        break;
+      case "theme":
+        // Choosing a theme also switches party mode on.
+        this._guard(on(ids.party) ? ["theme"] : ["theme", "party"], () => this._send("start", { theme: data.id }));
+        break;
+      case "stopmusic":
+        this._guard(["theme"], () => this._send("stop_music"));
+        break;
+      case "prev":
+        this._guard(["transport"], () => this._send("media", { command: "previous" }));
+        break;
+      case "toggle":
+        this._guard(["transport"], () => this._send("media", { command: "play_pause" }));
+        break;
+      case "next":
+        this._guard(["transport"], () => this._send("media", { command: "next" }));
+        break;
+      case "clear":
+        this._guard(["queue"], async () => {
+          if (await this._send("clear_queue")) {
+            this._toast(this._t("cleared"));
+            setTimeout(() => this._loadQueue(true, null, true), 1500);
+          }
+        });
+        break;
+      case "wish":
+        this._wish(data.uri, data.pos);
+        break;
+      case "lock":
+        if (this._unlocked()) this._lockNow();
+        else this._openPin(null);
+        break;
+      case "key": {
+        const input = this.shadowRoot.getElementById("code");
+        input.value = data.key === "back" ? input.value.slice(0, -1) : input.value + data.key;
+        break;
+      }
+      case "pin-cancel":
+        this._pending = null;
+        this._closePin();
+        break;
+      default:
+        break;
+    }
   }
 
   async _call(domain, service, data) {
@@ -404,7 +608,7 @@ class FestView extends HTMLElement {
       await this._hass.callService(domain, service, data);
       return true;
     } catch (err) {
-      this._toast(`${this._t("error")}: ${(err && err.message) || err}`);
+      this._toast(`${this._t("error")}: ${await this._errorText(err)}`);
       return false;
     }
   }
@@ -432,7 +636,7 @@ class FestView extends HTMLElement {
       this._results = (answer.response && answer.response.tracks) || [];
     } catch (err) {
       this._results = [];
-      this._toast(`${this._t("error")}: ${(err && err.message) || err}`);
+      this._toast(`${this._t("error")}: ${await this._errorText(err)}`);
     }
     this._searching = false;
     this._renderResults();
@@ -468,7 +672,7 @@ class FestView extends HTMLElement {
     toast.textContent = message;
     toast.classList.add("show");
     clearTimeout(this._toastTimer);
-    this._toastTimer = setTimeout(() => toast.classList.remove("show"), 3000);
+    this._toastTimer = setTimeout(() => toast.classList.remove("show"), 4000);
   }
 }
 

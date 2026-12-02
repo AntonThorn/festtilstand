@@ -41,6 +41,7 @@ class ThemeSelect(FestEntity, SelectEntity):
         return {"theme_id": theme["id"] if theme else None, "themes": self.manager.themes}
 
     async def async_select_option(self, option: str) -> None:
+        await self.manager.async_require(["theme"], self._context)
         if option == self._none:
             await self.manager.async_clear_theme(self._context)
         else:

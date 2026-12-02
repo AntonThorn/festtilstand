@@ -3,15 +3,18 @@
 from __future__ import annotations
 
 import asyncio
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from datetime import datetime, timedelta
+import hmac
 import logging
+import math
+import time
 from typing import Any
 
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import STATE_OFF, STATE_UNAVAILABLE, STATE_UNKNOWN
 from homeassistant.core import CALLBACK_TYPE, Context, HomeAssistant, State, callback
-from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
+from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.event import async_track_time_interval
 from homeassistant.helpers.state import async_reproduce_state
@@ -21,8 +24,11 @@ import voluptuous as vol
 from .const import (
     COLOR_MODES,
     CONF_BRIGHTNESS,
+    CONF_CODE_HASH,
+    CONF_CODE_SALT,
     CONF_FOLLOW,
     CONF_LIGHTS,
+    CONF_LOCKED,
     CONF_ROTATE,
     CONF_SHUFFLE,
     CONF_SPEAKERS,
@@ -34,8 +40,12 @@ from .const import (
     DOMAIN,
     FEATURE_GROUPING,
     MA_DOMAIN,
+    MAX_WRONG_CODES,
     SNAPSHOT_ATTRS,
+    WRONG_CODE_PAUSE,
     build_theme,
+    fail,
+    hash_code,
     name_taken,
 )
 
@@ -71,6 +81,8 @@ class Manager:
         self._unsub_rotate: CALLBACK_TYPE | None = None
         self._rotate_seconds = 0
         self._lock = asyncio.Lock()
+        self._wrong_codes = 0
+        self._blocked_until = 0.0
 
     # ----- configuration -------------------------------------------------------------------
 
@@ -98,6 +110,52 @@ class Manager:
     @property
     def speakers(self) -> list[str]:
         return list(self.option(CONF_SPEAKERS))
+
+    # ----- admin code ----------------------------------------------------------------------
+
+    @property
+    def code_set(self) -> bool:
+        return bool(self.entry.options.get(CONF_CODE_HASH))
+
+    def locked_actions(self) -> list[str]:
+        """What needs the admin code. Empty when no code is set."""
+        return list(self.option(CONF_LOCKED)) if self.code_set else []
+
+    async def async_check_code(self, code: str) -> bool:
+        """Whether the code is right. After too many wrong codes nothing is accepted for a while."""
+        if not self.code_set:
+            return True
+        now = time.monotonic()
+        if now < self._blocked_until:
+            raise fail("too_many_tries", seconds=math.ceil(self._blocked_until - now))
+        digest = await self.hass.async_add_executor_job(hash_code, str(code), self.entry.options[CONF_CODE_SALT])
+        if hmac.compare_digest(digest, self.entry.options[CONF_CODE_HASH]):
+            self._wrong_codes = 0
+            return True
+        self._wrong_codes += 1
+        if self._wrong_codes >= MAX_WRONG_CODES:
+            self._wrong_codes = 0
+            self._blocked_until = now + WRONG_CODE_PAUSE
+        return False
+
+    async def async_require(self, actions: Iterable[str], context: Context | None, code: str | None = None) -> None:
+        """Raise unless the caller may do these actions.
+
+        The right code always opens. Without a code, automations and administrators may go on,
+        other users may not. The page asks everybody for the code before it calls.
+        """
+        locked = self.locked_actions()
+        if not any(action in locked for action in actions):
+            return
+        if code:
+            if await self.async_check_code(code):
+                return
+            raise fail("wrong_code")
+        if context is None or context.user_id is None:
+            return
+        user = await self.hass.auth.async_get_user(context.user_id)
+        if user is not None and not user.is_admin:
+            raise fail("code_required")
 
     # ----- lifecycle -----------------------------------------------------------------------
 
@@ -194,7 +252,7 @@ class Manager:
     async def async_start_theme(self, key: str, context: Context | None = None) -> None:
         theme = self.theme(key)
         if theme is None:
-            raise ServiceValidationError(f"Unknown theme: {key}")
+            raise fail("unknown_theme", theme=key)
         async with self._lock:
             if not self.data["on"]:
                 await self._party_on(context)
@@ -238,7 +296,7 @@ class Manager:
             rotate=rotate if rotate is not None else (old or {}).get("rotate", True),
         )
         if name_taken(themes, theme["name"], except_id=theme["id"]):
-            raise ServiceValidationError(f"There is already a theme called {name}")
+            raise fail("theme_exists", theme=name)
         if old:
             themes = [theme if t["id"] == old["id"] else t for t in themes]
         else:
@@ -249,7 +307,7 @@ class Manager:
     async def async_delete_theme(self, key: str) -> None:
         theme = self.theme(key)
         if theme is None:
-            raise ServiceValidationError(f"Unknown theme: {key}")
+            raise fail("unknown_theme", theme=key)
         themes = [t for t in self.themes if t["id"] != theme["id"]]
         self.hass.config_entries.async_update_entry(self.entry, options={**self.entry.options, CONF_THEMES: themes})
 
@@ -297,11 +355,13 @@ class Manager:
     async def async_set_speakers(self, speakers: list[str], context: Context | None = None) -> None:
         unknown = [s for s in speakers if s not in self.speakers]
         if unknown:
-            raise ServiceValidationError(f"Not a configured speaker: {', '.join(unknown)}")
+            raise fail("unknown_speaker", speakers=", ".join(unknown))
         for entity_id in self.speakers:
             await self.async_set_speaker(entity_id, entity_id in speakers, context)
 
     async def async_set_speaker(self, entity_id: str, on: bool, context: Context | None = None) -> None:
+        if entity_id not in self.speakers:
+            raise fail("unknown_speaker", speakers=entity_id)
         async with self._lock:
             chosen = self.selected_speakers()
             if on == (entity_id in chosen):
@@ -384,7 +444,7 @@ class Manager:
     async def _play(self, media_id: str, media_type: str | None, enqueue: str, context: Context | None) -> None:
         targets = self.targets()
         if not targets:
-            raise ServiceValidationError("No speaker is switched on for the party, or none of them answers")
+            raise fail("no_speakers")
         if enqueue == "replace":
             targets = await self._sync(targets, context)
             await self._call(
@@ -411,6 +471,33 @@ class Manager:
         if targets:
             await self._call("media_player", "media_stop", {"entity_id": targets}, context, quiet=True)
 
+    async def async_stop_music(self, context: Context | None = None) -> None:
+        """Stop the music and forget the theme; party mode and the lights stay."""
+        await self.async_clear_theme(context)
+
+    async def async_clear_queue(self, context: Context | None = None) -> None:
+        """Empty the queue of the party speakers."""
+        async with self._lock:
+            targets = [t for t in self.targets() if t not in self.data["joined"]]
+            if not targets:
+                raise fail("no_speakers")
+            await self._call("media_player", "clear_playlist", {"entity_id": targets}, context)
+
+    async def async_media(self, command: str, context: Context | None = None) -> None:
+        """Previous, play/pause or next on the speaker that leads the party."""
+        leader = self.leader()
+        if leader is None:
+            raise fail("no_speakers")
+        service = {"previous": "media_previous_track", "play_pause": "media_play_pause", "next": "media_next_track"}
+        await self._call("media_player", service[command], {"entity_id": leader}, context)
+
+    async def async_set_volume(self, speaker: str, volume: float, context: Context | None = None) -> None:
+        if speaker not in self.speakers:
+            raise fail("unknown_speaker", speakers=speaker)
+        await self._call(
+            "media_player", "volume_set", {"entity_id": speaker, "volume_level": round(volume / 100, 2)}, context
+        )
+
     async def async_request(
         self, media_id: str, media_type: str | None, position: str, context: Context | None = None
     ) -> None:
@@ -429,7 +516,7 @@ class Manager:
                 return entry.config_entry_id
         entries = self.hass.config_entries.async_entries(MA_DOMAIN)
         if not entries:
-            raise ServiceValidationError("Music Assistant is not set up in Home Assistant")
+            raise fail("no_music_assistant")
         return entries[0].entry_id
 
     async def async_search(

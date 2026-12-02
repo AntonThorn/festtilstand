@@ -1,6 +1,6 @@
 [project]
 name = "festtilstand"
-version = "0.1.0"
+version = "0.2.0"
 description = "Home Assistant: party mode with themes, music, theme lights and a jukebox"
 requires-python = ">=3.12"
 

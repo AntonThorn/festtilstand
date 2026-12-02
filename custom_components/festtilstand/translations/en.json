@@ -26,6 +26,7 @@
         "title": "Festtilstand",
         "menu_options": {
           "settings": "Speakers, lights and settings",
+          "lock": "Admin code and locked functions",
           "add_theme": "Add a theme",
           "edit_theme": "Change a theme",
           "delete_theme": "Delete themes"
@@ -79,11 +80,38 @@
         "data": {
           "themes": "Themes to delete"
         }
+      },
+      "lock": {
+        "title": "Admin code {state}",
+        "description": "With an admin code the page asks for the code before the locked functions can be used. The jukebox is always open, so guests can search and request songs. The code is not saved as text and cannot be shown again. 🔒 means that there is a code today.",
+        "data": {
+          "new_code": "New admin code",
+          "remove_code": "Remove the admin code",
+          "locked": "Locked functions",
+          "unlock_minutes": "The page locks again after"
+        },
+        "data_description": {
+          "new_code": "Leave empty to keep the current code. Use digits, so the code can be entered on a wall display.",
+          "locked": "What needs the code."
+        }
       }
     },
     "error": {
       "name_missing": "The theme needs a name.",
       "name_taken": "There is already a theme with that name."
+    }
+  },
+  "selector": {
+    "locked": {
+      "options": {
+        "party": "Party mode on and off",
+        "theme": "Change theme and stop the music",
+        "speakers": "Choose speakers",
+        "queue": "Clear the queue",
+        "lights": "Theme lights on and off",
+        "volume": "Volume",
+        "transport": "Pause and next song"
+      }
     }
   },
   "entity": {
@@ -99,6 +127,35 @@
       "theme": {
         "name": "Theme"
       }
+    }
+  },
+  "exceptions": {
+    "not_set_up": {
+      "message": "Festtilstand is not set up."
+    },
+    "unknown_theme": {
+      "message": "There is no theme called {theme}."
+    },
+    "theme_exists": {
+      "message": "There is already a theme called {theme}."
+    },
+    "unknown_speaker": {
+      "message": "Not one of the party speakers: {speakers}."
+    },
+    "no_speakers": {
+      "message": "No speaker is switched on, or none of them answers."
+    },
+    "no_music_assistant": {
+      "message": "Music Assistant is not set up in Home Assistant."
+    },
+    "wrong_code": {
+      "message": "Wrong admin code."
+    },
+    "code_required": {
+      "message": "That needs the admin code."
+    },
+    "too_many_tries": {
+      "message": "Too many wrong codes. Wait {seconds} seconds."
     }
   },
   "services": {
@@ -117,12 +174,22 @@
         "lights": {
           "name": "Theme lights",
           "description": "Switch the theme lights on or off."
+        },
+        "code": {
+          "name": "Admin code",
+          "description": "Only needed when the action is locked with the admin code."
         }
       }
     },
     "stop": {
       "name": "End the party",
-      "description": "Switches party mode off, stops the music and puts the lights back."
+      "description": "Switches party mode off, stops the music and puts the lights back.",
+      "fields": {
+        "code": {
+          "name": "Admin code",
+          "description": "Only needed when the action is locked with the admin code."
+        }
+      }
     },
     "request": {
       "name": "Request a song",
@@ -197,6 +264,100 @@
         "theme": {
           "name": "Theme",
           "description": "The name of the theme."
+        }
+      }
+    },
+    "stop_music": {
+      "name": "Stop the music",
+      "description": "Stops the music and chooses no theme. Party mode and the lights stay as they are.",
+      "fields": {
+        "code": {
+          "name": "Admin code",
+          "description": "Only needed when the action is locked with the admin code."
+        }
+      }
+    },
+    "set_speaker": {
+      "name": "Switch a speaker on or off",
+      "description": "Chooses whether a speaker takes part in the party.",
+      "fields": {
+        "speaker": {
+          "name": "Speaker",
+          "description": "One of the party speakers."
+        },
+        "on": {
+          "name": "Takes part",
+          "description": "Whether the speaker takes part."
+        },
+        "code": {
+          "name": "Admin code",
+          "description": "Only needed when the action is locked with the admin code."
+        }
+      }
+    },
+    "set_lights": {
+      "name": "Theme lights on or off",
+      "description": "Switches the theme lights on, or puts the lights back as they were.",
+      "fields": {
+        "on": {
+          "name": "On",
+          "description": "Whether the theme lights are on."
+        },
+        "code": {
+          "name": "Admin code",
+          "description": "Only needed when the action is locked with the admin code."
+        }
+      }
+    },
+    "set_volume": {
+      "name": "Set the volume",
+      "description": "Sets the volume of one of the party speakers.",
+      "fields": {
+        "speaker": {
+          "name": "Speaker",
+          "description": "One of the party speakers."
+        },
+        "volume": {
+          "name": "Volume",
+          "description": "0 to 100."
+        },
+        "code": {
+          "name": "Admin code",
+          "description": "Only needed when the action is locked with the admin code."
+        }
+      }
+    },
+    "media": {
+      "name": "Control the music",
+      "description": "Previous song, play/pause or next song.",
+      "fields": {
+        "command": {
+          "name": "Command",
+          "description": "previous, play_pause or next."
+        },
+        "code": {
+          "name": "Admin code",
+          "description": "Only needed when the action is locked with the admin code."
+        }
+      }
+    },
+    "clear_queue": {
+      "name": "Clear the queue",
+      "description": "Removes every song from the queue. The music stops.",
+      "fields": {
+        "code": {
+          "name": "Admin code",
+          "description": "Only needed when the action is locked with the admin code."
+        }
+      }
+    },
+    "unlock": {
+      "name": "Try the admin code",
+      "description": "Tells whether the code is right, and for how long the page is unlocked.",
+      "fields": {
+        "code": {
+          "name": "Admin code",
+          "description": "The code to try."
         }
       }
     }

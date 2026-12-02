@@ -5,11 +5,11 @@ from __future__ import annotations
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant, ServiceCall, ServiceResponse, SupportsResponse
-from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers import config_validation as cv
+from homeassistant.helpers.service import async_register_admin_service
 import voluptuous as vol
 
-from .const import CONF_SIDEBAR, DOMAIN, ENQUEUE_MODES, MEDIA_TYPES
+from .const import CONF_SIDEBAR, CONF_UNLOCK_MINUTES, DOMAIN, ENQUEUE_MODES, MEDIA_TYPES, fail
 from .manager import Manager
 from .panel import async_register_frontend, async_remove_frontend
 
@@ -20,6 +20,7 @@ type FesttilstandConfigEntry = ConfigEntry[Manager]
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 
 _COLOR = vol.All(vol.ExactSequence([vol.Coerce(int)] * 3), [vol.Range(min=0, max=255)])
+_CODE = {vol.Optional("code"): cv.string}
 
 
 def _manager(hass: HomeAssistant) -> Manager:
@@ -27,12 +28,23 @@ def _manager(hass: HomeAssistant) -> Manager:
         manager = getattr(entry, "runtime_data", None)
         if isinstance(manager, Manager):
             return manager
-    raise ServiceValidationError("Festtilstand is not set up")
+    raise fail("not_set_up")
 
 
-async def async_setup(hass: HomeAssistant, config: dict) -> bool:
+async def async_setup(hass: HomeAssistant, config: dict) -> bool:  # noqa: PLR0915
     async def _start(call: ServiceCall) -> None:
         manager = _manager(hass)
+        needs = [
+            action
+            for action, wanted in (
+                ("party", not manager.data["on"]),
+                ("theme", bool(call.data.get("theme"))),
+                ("speakers", "speakers" in call.data),
+                ("lights", "lights" in call.data),
+            )
+            if wanted
+        ]
+        await manager.async_require(needs, call.context, call.data.get("code"))
         if "speakers" in call.data:
             await manager.async_set_speakers(call.data["speakers"], call.context)
         if call.data.get("theme"):
@@ -43,7 +55,46 @@ async def async_setup(hass: HomeAssistant, config: dict) -> bool:
             await manager.async_set_lights(call.data["lights"], call.context)
 
     async def _stop(call: ServiceCall) -> None:
-        await _manager(hass).async_set_party(False, call.context)
+        manager = _manager(hass)
+        await manager.async_require(["party"], call.context, call.data.get("code"))
+        await manager.async_set_party(False, call.context)
+
+    async def _stop_music(call: ServiceCall) -> None:
+        manager = _manager(hass)
+        await manager.async_require(["theme"], call.context, call.data.get("code"))
+        await manager.async_stop_music(call.context)
+
+    async def _set_speaker(call: ServiceCall) -> None:
+        manager = _manager(hass)
+        await manager.async_require(["speakers"], call.context, call.data.get("code"))
+        await manager.async_set_speaker(call.data["speaker"], call.data["on"], call.context)
+
+    async def _set_lights(call: ServiceCall) -> None:
+        manager = _manager(hass)
+        await manager.async_require(["lights"], call.context, call.data.get("code"))
+        await manager.async_set_lights(call.data["on"], call.context)
+
+    async def _set_volume(call: ServiceCall) -> None:
+        manager = _manager(hass)
+        await manager.async_require(["volume"], call.context, call.data.get("code"))
+        await manager.async_set_volume(call.data["speaker"], call.data["volume"], call.context)
+
+    async def _media(call: ServiceCall) -> None:
+        manager = _manager(hass)
+        await manager.async_require(["transport"], call.context, call.data.get("code"))
+        await manager.async_media(call.data["command"], call.context)
+
+    async def _clear_queue(call: ServiceCall) -> None:
+        manager = _manager(hass)
+        await manager.async_require(["queue"], call.context, call.data.get("code"))
+        await manager.async_clear_queue(call.context)
+
+    async def _unlock(call: ServiceCall) -> ServiceResponse:
+        manager = _manager(hass)
+        return {
+            "ok": await manager.async_check_code(call.data["code"]),
+            "minutes": int(manager.option(CONF_UNLOCK_MINUTES)),
+        }
 
     async def _request(call: ServiceCall) -> None:
         await _manager(hass).async_request(
@@ -70,7 +121,8 @@ async def async_setup(hass: HomeAssistant, config: dict) -> bool:
     async def _delete_theme(call: ServiceCall) -> None:
         await _manager(hass).async_delete_theme(call.data["theme"])
 
-    hass.services.async_register(
+    register = hass.services.async_register
+    register(
         DOMAIN,
         "start",
         _start,
@@ -79,11 +131,46 @@ async def async_setup(hass: HomeAssistant, config: dict) -> bool:
                 vol.Optional("theme"): cv.string,
                 vol.Optional("speakers"): cv.entity_ids,
                 vol.Optional("lights"): cv.boolean,
+                **_CODE,
             }
         ),
     )
-    hass.services.async_register(DOMAIN, "stop", _stop, schema=vol.Schema({}))
-    hass.services.async_register(
+    register(DOMAIN, "stop", _stop, schema=vol.Schema(_CODE))
+    register(DOMAIN, "stop_music", _stop_music, schema=vol.Schema(_CODE))
+    register(
+        DOMAIN,
+        "set_speaker",
+        _set_speaker,
+        schema=vol.Schema({vol.Required("speaker"): cv.entity_id, vol.Required("on"): cv.boolean, **_CODE}),
+    )
+    register(DOMAIN, "set_lights", _set_lights, schema=vol.Schema({vol.Required("on"): cv.boolean, **_CODE}))
+    register(
+        DOMAIN,
+        "set_volume",
+        _set_volume,
+        schema=vol.Schema(
+            {
+                vol.Required("speaker"): cv.entity_id,
+                vol.Required("volume"): vol.All(vol.Coerce(float), vol.Range(min=0, max=100)),
+                **_CODE,
+            }
+        ),
+    )
+    register(
+        DOMAIN,
+        "media",
+        _media,
+        schema=vol.Schema({vol.Required("command"): vol.In(("previous", "play_pause", "next")), **_CODE}),
+    )
+    register(DOMAIN, "clear_queue", _clear_queue, schema=vol.Schema(_CODE))
+    register(
+        DOMAIN,
+        "unlock",
+        _unlock,
+        schema=vol.Schema({vol.Required("code"): cv.string}),
+        supports_response=SupportsResponse.ONLY,
+    )
+    register(
         DOMAIN,
         "request",
         _request,
@@ -95,7 +182,7 @@ async def async_setup(hass: HomeAssistant, config: dict) -> bool:
             }
         ),
     )
-    hass.services.async_register(
+    register(
         DOMAIN,
         "search",
         _search,
@@ -108,10 +195,10 @@ async def async_setup(hass: HomeAssistant, config: dict) -> bool:
         ),
         supports_response=SupportsResponse.ONLY,
     )
-    hass.services.async_register(
-        DOMAIN, "queue", _queue, schema=vol.Schema({}), supports_response=SupportsResponse.ONLY
-    )
-    hass.services.async_register(
+    register(DOMAIN, "queue", _queue, schema=vol.Schema({}), supports_response=SupportsResponse.ONLY)
+    # Changing the themes is for administrators only.
+    async_register_admin_service(
+        hass,
         DOMAIN,
         "set_theme",
         _set_theme,
@@ -125,8 +212,8 @@ async def async_setup(hass: HomeAssistant, config: dict) -> bool:
             }
         ),
     )
-    hass.services.async_register(
-        DOMAIN, "delete_theme", _delete_theme, schema=vol.Schema({vol.Required("theme"): cv.string})
+    async_register_admin_service(
+        hass, DOMAIN, "delete_theme", _delete_theme, schema=vol.Schema({vol.Required("theme"): cv.string})
     )
     return True
 

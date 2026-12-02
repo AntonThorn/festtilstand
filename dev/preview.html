@@ -3,7 +3,8 @@
   Shows the page with made-up data, without Home Assistant. Open the file in a browser, or take a picture:
     google-chrome --headless=new --no-sandbox --user-data-dir=/tmp/fest-preview --window-size=1100,1500 \
       --virtual-time-budget=3000 --screenshot=preview.png "file://$PWD/dev/preview.html#dark,search"
-  Words after # (comma separated): dark, off (party off), card (the dashboard card), en, search, empty, odd (awkward names), test.
+  Words after # (comma separated): dark, off (party off), card (the dashboard card), en, search, empty, odd (awkward names),
+  lock (admin code 2468), pin (the code dialog open), test.
 -->
 <html>
   <head>
@@ -52,7 +53,8 @@
       const states = {
         "switch.festtilstand": { entity_id: "switch.festtilstand", state: on ? "on" : "off", attributes: {
           leader: players.length ? "media_player.kitchen" : null, players: players.slice(0, 1).map((p) => p[0]),
-          speakers: players.map((p) => p[0]) } },
+          speakers: players.map((p) => p[0]),
+          locked: flags.has("lock") ? ["party", "theme", "speakers", "queue"] : [] } },
         "switch.festtilstand_temalys": { entity_id: "switch.festtilstand_temalys", state: on ? "on" : "off", attributes: { lights: [] } },
         "select.festtilstand_tema": { entity_id: "select.festtilstand_tema", state: on ? "80'er" : "Intet", attributes: {
           options: ["Intet", ...themes.map((t) => t.name)], theme_id: on ? "80er" : null, themes } },
@@ -81,6 +83,7 @@
         callWS: async (msg) => {
           window.calls.push(["ws", msg.service, msg.service_data]);
           if (msg.service === "search") return { response: { tracks } };
+          if (msg.service === "unlock") return { response: { ok: msg.service_data.code === "2468", minutes: 5 } };
           return { response: { leader: "media_player.kitchen", queue: { next_item: { name: "Toto - Africa" } } } };
         },
       };
@@ -89,11 +92,34 @@
       el.hass = hass;
       document.body.appendChild(el);
       window.el = el;
-      /* "test": presses every kind of button and writes the calls that were made into the page. */
+      /* "test": presses every kind of button and writes what happened into the page. */
       if (flags.has("test")) {
         const root = el.shadowRoot;
         const press = (selector) => root.querySelector(selector).click();
+        const wait = (ms) => new Promise((done) => setTimeout(done, ms));
+        const type = async (code) => {
+          for (const digit of code) press(`[data-key="${digit}"]`);
+          root.getElementById("pinform").dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+          await wait(50);
+        };
         setTimeout(async () => {
+          const out = { steps: [] };
+          const note = (name) => out.steps.push([name, window.calls.splice(0), !root.getElementById("pin").hidden]);
+          await wait(50);
+          note("start");
+          if (flags.has("lock")) {
+            press('[data-act="party"]');
+            note("party while locked");
+            await type("1111");
+            out.wrong = root.getElementById("pinerr").textContent;
+            note("wrong code");
+            press('[data-key="9"]');
+            press('[data-key="back"]');
+            await type("2468");
+            await wait(50);
+            note("right code");
+            out.lockButton = root.querySelector('[data-act="lock"]').textContent.trim();
+          }
           press('[data-act="party"]');
           press('[data-act="lights"]');
           press('[data-act="theme"][data-id="90er"]');
@@ -101,27 +127,39 @@
           press('[data-act="stopmusic"]');
           press('[data-act="toggle"]');
           press('[data-act="next"]');
+          press('[data-act="clear"]');
           const range = root.querySelector("input[type=range]");
           range.value = 55;
           range.dispatchEvent(new Event("input", { bubbles: true }));
           range.dispatchEvent(new Event("change", { bubbles: true }));
           root.getElementById("q").value = "dancing";
-          root.querySelector("form").dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
-          await new Promise((done) => setTimeout(done, 100));
+          root.querySelector("#jukebox form").dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+          await wait(100);
           press('[data-act="wish"][data-pos="next"]');
-          await new Promise((done) => setTimeout(done, 100));
-          const out = document.createElement("pre");
-          out.id = "out";
-          out.textContent = JSON.stringify({
-            calls: window.calls,
-            percent: root.querySelector(".pct").textContent,
-            results: root.querySelectorAll(".res").length,
-            toast: root.getElementById("toast").textContent,
-            fieldKept: root.getElementById("q").value,
-          });
-          document.body.appendChild(out);
+          await wait(100);
+          note("every button");
+          if (flags.has("lock")) {
+            press('[data-act="lock"]');
+            press('[data-act="clear"]');
+            note("clear after locking again");
+            press('[data-act="pin-cancel"]');
+            press('[data-act="wish"][data-pos="add"]');
+            await wait(50);
+            note("wish while locked");
+            out.lockButton2 = root.querySelector('[data-act="lock"]').textContent.trim();
+            out.titles = [...root.querySelectorAll("h2")].map((h) => h.textContent);
+          }
+          out.percent = root.querySelector(".pct").textContent;
+          out.results = root.querySelectorAll(".res").length;
+          out.toast = root.getElementById("toast").textContent;
+          out.fieldKept = root.getElementById("q").value;
+          const pre = document.createElement("pre");
+          pre.id = "out";
+          pre.textContent = JSON.stringify(out);
+          document.body.appendChild(pre);
         }, 200);
       }
+      if (flags.has("pin")) setTimeout(() => el.shadowRoot.querySelector('[data-act="party"]').click(), 200);
       if (flags.has("search") && on && players.length) {
         setTimeout(() => {
           el.shadowRoot.getElementById("q").value = "dancing";

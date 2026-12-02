@@ -52,13 +52,16 @@ class PartySwitch(FestEntity, SwitchEntity):
             "leader": self.manager.leader(),
             "players": self.manager.targets(),
             "speakers": self.manager.speakers,
+            "locked": self.manager.locked_actions(),
             "joined": list(self.manager.data["joined"]),
         }
 
     async def async_turn_on(self, **kwargs: Any) -> None:
+        await self.manager.async_require(["party"], self._context)
         await self.manager.async_set_party(True, self._context)
 
     async def async_turn_off(self, **kwargs: Any) -> None:
+        await self.manager.async_require(["party"], self._context)
         await self.manager.async_set_party(False, self._context)
 
 
@@ -80,9 +83,11 @@ class ThemeLightsSwitch(FestEntity, SwitchEntity):
         return {"lights": self.manager.lights()}
 
     async def async_turn_on(self, **kwargs: Any) -> None:
+        await self.manager.async_require(["lights"], self._context)
         await self.manager.async_set_lights(True, self._context)
 
     async def async_turn_off(self, **kwargs: Any) -> None:
+        await self.manager.async_require(["lights"], self._context)
         await self.manager.async_set_lights(False, self._context)
 
 
@@ -127,7 +132,9 @@ class SpeakerSwitch(FestEntity, SwitchEntity):
         return {"player": self.player}
 
     async def async_turn_on(self, **kwargs: Any) -> None:
+        await self.manager.async_require(["speakers"], self._context)
         await self.manager.async_set_speaker(self.player, True, self._context)
 
     async def async_turn_off(self, **kwargs: Any) -> None:
+        await self.manager.async_require(["speakers"], self._context)
         await self.manager.async_set_speaker(self.player, False, self._context)

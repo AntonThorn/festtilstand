@@ -2,11 +2,15 @@
 
 from __future__ import annotations
 
+import hashlib
 import re
+import secrets
 from typing import Any
 
+from homeassistant.exceptions import ServiceValidationError
+
 DOMAIN = "festtilstand"
-VERSION = "0.1.0"
+VERSION = "0.2.0"
 
 CONF_SPEAKERS = "speakers"
 CONF_LIGHTS = "lights"
@@ -18,6 +22,16 @@ CONF_BRIGHTNESS = "brightness"
 CONF_ROTATE = "rotate_seconds"
 CONF_SIDEBAR = "sidebar"
 CONF_THEMES = "themes"
+CONF_CODE_HASH = "code_hash"
+CONF_CODE_SALT = "code_salt"
+CONF_LOCKED = "locked"
+CONF_UNLOCK_MINUTES = "unlock_minutes"
+
+# What the admin code can protect. The jukebox (search and requests) is always open.
+LOCK_ACTIONS = ("party", "theme", "speakers", "queue", "lights", "volume", "transport")
+DEFAULT_LOCKED = ["party", "theme", "speakers", "queue"]
+MAX_WRONG_CODES = 5
+WRONG_CODE_PAUSE = 60
 
 DEFAULT_OPTIONS: dict[str, Any] = {
     CONF_SPEAKERS: [],
@@ -29,6 +43,8 @@ DEFAULT_OPTIONS: dict[str, Any] = {
     CONF_BRIGHTNESS: 80,
     CONF_ROTATE: 15,
     CONF_SIDEBAR: True,
+    CONF_LOCKED: DEFAULT_LOCKED,
+    CONF_UNLOCK_MINUTES: 5,
 }
 
 MA_DOMAIN = "music_assistant"
@@ -125,6 +141,25 @@ DEFAULT_THEMES: list[dict[str, Any]] = [
         "rotate": True,
     },
 ]
+
+
+def fail(key: str, **placeholders: Any) -> ServiceValidationError:
+    """An error with a translated message (the texts are under "exceptions" in the translations)."""
+    return ServiceValidationError(
+        translation_domain=DOMAIN,
+        translation_key=key,
+        translation_placeholders={name: str(value) for name, value in placeholders.items()},
+    )
+
+
+def new_salt() -> str:
+    return secrets.token_hex(16)
+
+
+def hash_code(code: str, salt: str) -> str:
+    """The admin code is stored as a salted hash, never as text. Slow on purpose: run it in the executor."""
+    return hashlib.pbkdf2_hmac("sha256", code.encode(), bytes.fromhex(salt), 100_000).hex()
+
 
 _SLUG_MAP = str.maketrans({"æ": "ae", "ø": "oe", "å": "aa", "ä": "ae", "ö": "oe", "ü": "ue", "é": "e"})
 

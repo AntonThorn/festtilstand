@@ -117,6 +117,9 @@ SERVICES = {
     "unjoin": ("media_player", "unjoin"),
     "light_on": ("light", "turn_on"),
     "light_off": ("light", "turn_off"),
+    "clear": ("media_player", "clear_playlist"),
+    "volume": ("media_player", "volume_set"),
+    "next": ("media_player", "media_next_track"),
     "on": ("homeassistant", "turn_on"),
     "off": ("homeassistant", "turn_off"),
 }

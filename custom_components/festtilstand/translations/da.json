@@ -26,6 +26,7 @@
         "title": "Festtilstand",
         "menu_options": {
           "settings": "Højttalere, lys og indstillinger",
+          "lock": "Admin-kode og låste funktioner",
           "add_theme": "Tilføj tema",
           "edit_theme": "Ret tema",
           "delete_theme": "Slet temaer"
@@ -79,11 +80,38 @@
         "data": {
           "themes": "Temaer der skal slettes"
         }
+      },
+      "lock": {
+        "title": "Admin-kode {state}",
+        "description": "Med en admin-kode spørger siden efter koden, før de låste funktioner kan bruges. Jukeboksen er altid åben, så gæster kan søge og ønske numre. Koden gemmes ikke som tekst og kan derfor ikke vises igen. 🔒 betyder, at der er en kode i dag.",
+        "data": {
+          "new_code": "Ny admin-kode",
+          "remove_code": "Fjern admin-koden",
+          "locked": "Låste funktioner",
+          "unlock_minutes": "Siden låser igen efter"
+        },
+        "data_description": {
+          "new_code": "Lad feltet stå tomt for at beholde den nuværende kode. Brug tal, så koden kan tastes på en vægskærm.",
+          "locked": "Det der kræver koden."
+        }
       }
     },
     "error": {
       "name_missing": "Temaet skal have et navn.",
       "name_taken": "Der findes allerede et tema med det navn."
+    }
+  },
+  "selector": {
+    "locked": {
+      "options": {
+        "party": "Festtilstand til og fra",
+        "theme": "Skift tema og stop musikken",
+        "speakers": "Vælg højttalere",
+        "queue": "Tøm køen",
+        "lights": "Temalys til og fra",
+        "volume": "Lydstyrke",
+        "transport": "Pause og næste nummer"
+      }
     }
   },
   "entity": {
@@ -99,6 +127,35 @@
       "theme": {
         "name": "Tema"
       }
+    }
+  },
+  "exceptions": {
+    "not_set_up": {
+      "message": "Festtilstand er ikke sat op."
+    },
+    "unknown_theme": {
+      "message": "Der findes ikke noget tema, der hedder {theme}."
+    },
+    "theme_exists": {
+      "message": "Der findes allerede et tema, der hedder {theme}."
+    },
+    "unknown_speaker": {
+      "message": "Ikke en af festens højttalere: {speakers}."
+    },
+    "no_speakers": {
+      "message": "Ingen højttaler er slået til, eller ingen af dem svarer."
+    },
+    "no_music_assistant": {
+      "message": "Music Assistant er ikke sat op i Home Assistant."
+    },
+    "wrong_code": {
+      "message": "Forkert admin-kode."
+    },
+    "code_required": {
+      "message": "Det kræver admin-koden."
+    },
+    "too_many_tries": {
+      "message": "For mange forkerte koder. Vent {seconds} sekunder."
     }
   },
   "services": {
@@ -117,12 +174,22 @@
         "lights": {
           "name": "Temalys",
           "description": "Slå temalys til eller fra."
+        },
+        "code": {
+          "name": "Admin-kode",
+          "description": "Skal kun med, når handlingen er låst med admin-koden."
         }
       }
     },
     "stop": {
       "name": "Slut festen",
-      "description": "Slår festtilstand fra, stopper musikken og sætter lyset tilbage."
+      "description": "Slår festtilstand fra, stopper musikken og sætter lyset tilbage.",
+      "fields": {
+        "code": {
+          "name": "Admin-kode",
+          "description": "Skal kun med, når handlingen er låst med admin-koden."
+        }
+      }
     },
     "request": {
       "name": "Ønsk et nummer",
@@ -197,6 +264,100 @@
         "theme": {
           "name": "Tema",
           "description": "Temaets navn."
+        }
+      }
+    },
+    "stop_music": {
+      "name": "Stop musikken",
+      "description": "Stopper musikken og vælger intet tema. Festtilstand og lyset bliver, som de er.",
+      "fields": {
+        "code": {
+          "name": "Admin-kode",
+          "description": "Skal kun med, når handlingen er låst med admin-koden."
+        }
+      }
+    },
+    "set_speaker": {
+      "name": "Slå en højttaler til eller fra",
+      "description": "Vælger om en højttaler er med til festen.",
+      "fields": {
+        "speaker": {
+          "name": "Højttaler",
+          "description": "En af festens højttalere."
+        },
+        "on": {
+          "name": "Med",
+          "description": "Om højttaleren skal være med."
+        },
+        "code": {
+          "name": "Admin-kode",
+          "description": "Skal kun med, når handlingen er låst med admin-koden."
+        }
+      }
+    },
+    "set_lights": {
+      "name": "Temalys til eller fra",
+      "description": "Slår temalys til, eller sætter lyset tilbage som det var.",
+      "fields": {
+        "on": {
+          "name": "Til",
+          "description": "Om temalys skal være slået til."
+        },
+        "code": {
+          "name": "Admin-kode",
+          "description": "Skal kun med, når handlingen er låst med admin-koden."
+        }
+      }
+    },
+    "set_volume": {
+      "name": "Sæt lydstyrke",
+      "description": "Sætter lydstyrken på en af festens højttalere.",
+      "fields": {
+        "speaker": {
+          "name": "Højttaler",
+          "description": "En af festens højttalere."
+        },
+        "volume": {
+          "name": "Lydstyrke",
+          "description": "0 til 100."
+        },
+        "code": {
+          "name": "Admin-kode",
+          "description": "Skal kun med, når handlingen er låst med admin-koden."
+        }
+      }
+    },
+    "media": {
+      "name": "Styr musikken",
+      "description": "Forrige nummer, afspil/pause eller næste nummer.",
+      "fields": {
+        "command": {
+          "name": "Kommando",
+          "description": "previous, play_pause eller next."
+        },
+        "code": {
+          "name": "Admin-kode",
+          "description": "Skal kun med, når handlingen er låst med admin-koden."
+        }
+      }
+    },
+    "clear_queue": {
+      "name": "Tøm køen",
+      "description": "Sletter alle numre i køen. Musikken stopper.",
+      "fields": {
+        "code": {
+          "name": "Admin-kode",
+          "description": "Skal kun med, når handlingen er låst med admin-koden."
+        }
+      }
+    },
+    "unlock": {
+      "name": "Prøv admin-koden",
+      "description": "Fortæller om koden er rigtig, og hvor længe siden er låst op.",
+      "fields": {
+        "code": {
+          "name": "Admin-kode",
+          "description": "Koden der skal prøves."
         }
       }
     }

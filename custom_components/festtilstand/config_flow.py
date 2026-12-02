@@ -20,13 +20,18 @@ from homeassistant.helpers.selector import (
     SelectSelectorConfig,
     SelectSelectorMode,
     TextSelector,
+    TextSelectorConfig,
+    TextSelectorType,
 )
 import voluptuous as vol
 
 from .const import (
     CONF_BRIGHTNESS,
+    CONF_CODE_HASH,
+    CONF_CODE_SALT,
     CONF_FOLLOW,
     CONF_LIGHTS,
+    CONF_LOCKED,
     CONF_ROTATE,
     CONF_SHUFFLE,
     CONF_SIDEBAR,
@@ -34,12 +39,16 @@ from .const import (
     CONF_STOP_MUSIC,
     CONF_SYNC,
     CONF_THEMES,
+    CONF_UNLOCK_MINUTES,
     DEFAULT_OPTIONS,
     DEFAULT_THEMES,
     DOMAIN,
+    LOCK_ACTIONS,
     MA_DOMAIN,
     build_theme,
+    hash_code,
     name_taken,
+    new_salt,
 )
 
 _LISTS = (CONF_SPEAKERS, CONF_LIGHTS, CONF_FOLLOW)
@@ -65,6 +74,19 @@ SETTINGS = {
         NumberSelectorConfig(min=0, max=300, step=1, unit_of_measurement="s", mode=NumberSelectorMode.BOX)
     ),
     vol.Required(CONF_SIDEBAR): BooleanSelector(),
+}
+
+LOCK = {
+    vol.Optional("new_code"): TextSelector(TextSelectorConfig(type=TextSelectorType.PASSWORD)),
+    vol.Required("remove_code"): BooleanSelector(),
+    vol.Optional(CONF_LOCKED): SelectSelector(
+        SelectSelectorConfig(
+            options=list(LOCK_ACTIONS), multiple=True, mode=SelectSelectorMode.LIST, translation_key="locked"
+        )
+    ),
+    vol.Required(CONF_UNLOCK_MINUTES): NumberSelector(
+        NumberSelectorConfig(min=1, max=120, step=1, unit_of_measurement="min", mode=NumberSelectorMode.BOX)
+    ),
 }
 
 THEME = {
@@ -122,10 +144,36 @@ class FesttilstandOptionsFlow(OptionsFlow):
         return self.async_create_entry(data={**self.config_entry.options, **changes})
 
     async def async_step_init(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
-        steps = ["settings", "add_theme"]
+        steps = ["settings", "lock", "add_theme"]
         if self._themes:
             steps += ["edit_theme", "delete_theme"]
         return self.async_show_menu(step_id="init", menu_options=steps)
+
+    async def async_step_lock(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        """The admin code. It is saved as a salted hash, so it cannot be shown again."""
+        if user_input is not None:
+            changes: dict[str, Any] = {
+                CONF_LOCKED: user_input.get(CONF_LOCKED, []),
+                CONF_UNLOCK_MINUTES: int(user_input[CONF_UNLOCK_MINUTES]),
+            }
+            code = (user_input.get("new_code") or "").strip()
+            if user_input["remove_code"]:
+                changes.update({CONF_CODE_HASH: None, CONF_CODE_SALT: None})
+            elif code:
+                salt = new_salt()
+                digest = await self.hass.async_add_executor_job(hash_code, code, salt)
+                changes.update({CONF_CODE_HASH: digest, CONF_CODE_SALT: salt})
+            return self._save(**changes)
+        suggested = {
+            "remove_code": False,
+            CONF_LOCKED: self._options[CONF_LOCKED],
+            CONF_UNLOCK_MINUTES: self._options[CONF_UNLOCK_MINUTES],
+        }
+        return self.async_show_form(
+            step_id="lock",
+            data_schema=self.add_suggested_values_to_schema(vol.Schema(LOCK), suggested),
+            description_placeholders={"state": "🔒" if self.config_entry.options.get(CONF_CODE_HASH) else "🔓"},
+        )
 
     async def async_step_settings(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         if user_input is not None:
